@@ -1,0 +1,1059 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>文獻閱讀提問工作台</title>
+<style>
+:root{
+  --bg:#f6f5f1; --panel:#fff; --ink:#1f2328; --muted:#6a6f76; --line:#dedbd2;
+  --accent:#2f5d8a; --accent-soft:#e6eef6; --warn:#9a5b00; --warn-soft:#fdf3e1; --bad:#a23a2a; --bad-soft:#fbe9e6; --soft:#efeee9;
+}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%}
+body{font-family:"Noto Sans TC","PingFang TC","Microsoft JhengHei",system-ui,sans-serif;background:var(--bg);color:var(--ink);font-size:14px;line-height:1.6}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer;border:1px solid var(--line);background:#fff;border-radius:6px;padding:4px 10px}
+button:hover{border-color:var(--accent)}
+button.primary{background:var(--accent);color:#fff;border-color:var(--accent)}
+button.small{padding:1px 8px;font-size:12.5px}
+button.ghost{border-color:transparent;background:none;color:var(--accent)}
+textarea,input[type=text],input[type=search],select{border:1px solid var(--line);border-radius:6px;padding:5px 8px;background:#fff;width:100%}
+textarea{resize:vertical}
+header{height:46px;display:flex;align-items:center;gap:12px;padding:0 14px;background:var(--panel);border-bottom:1px solid var(--line)}
+header h1{font-size:15.5px;margin:0;font-weight:600;white-space:nowrap}
+header .file{color:var(--muted);font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:1}
+main{display:grid;grid-template-columns:200px minmax(340px,1fr) minmax(440px,1.05fr);height:calc(100% - 46px)}
+/* 章節欄 */
+#toc{background:var(--panel);border-right:1px solid var(--line);overflow:auto;padding:10px 0}
+#toc h3{font-size:13px;margin:0 12px 6px;color:var(--muted);font-weight:600}
+#toc .sec{display:block;width:100%;text-align:left;border:none;border-radius:0;padding:3px 12px;font-size:13px;background:none;line-height:1.4}
+#toc .sec:hover{background:var(--soft)}
+#toc .sec.on{background:var(--accent-soft);color:var(--accent);font-weight:600}
+#toc .sec small{color:var(--muted);font-weight:400}
+#toc .addsec{margin:8px 12px;display:flex;gap:4px}
+/* PDF 欄 */
+#left{display:flex;flex-direction:column;border-right:1px solid var(--line);min-width:0;min-height:0;overflow:hidden}
+#pdfbar{display:flex;align-items:center;gap:5px;padding:7px 10px;background:var(--panel);border-bottom:1px solid var(--line);flex-wrap:wrap}
+#pdfbar input[type=number]{width:52px;border:1px solid var(--line);border-radius:6px;padding:2px 5px}
+#pdfbar input[type=search]{width:150px;padding:3px 8px}
+#viewer{flex:1;min-height:120px;overflow:auto;display:flex;justify-content:center;align-items:flex-start;padding:14px;background:#e9e7e1;position:relative}
+#viewer canvas{box-shadow:0 1px 6px rgba(0,0,0,.18);background:#fff}
+#drop{position:absolute;inset:14px;border:2px dashed #b9b4a7;border-radius:12px;display:flex;flex-direction:column;align-items:center;justify-content:center;color:var(--muted);text-align:center;padding:20px;gap:8px}
+#drop.hover{border-color:var(--accent);color:var(--accent)}
+#drop[hidden],canvas[hidden]{display:none}
+#pdfrow{flex:1;display:flex;min-height:100px;min-width:0}
+#pdfrow #viewer{min-width:0}
+#sidebox{flex:0 0 auto;height:300px;overflow:auto;background:var(--panel);padding:8px 12px;display:none}
+#transSide{flex:0 0 auto;width:45%;max-width:calc(100% - 260px);overflow:auto;background:var(--panel);padding:8px 12px;display:none;min-width:200px}
+.split{background:var(--line);flex:0 0 auto;display:none;position:relative;z-index:2}
+.split:hover,.split.drag{background:var(--accent)}
+#hsplit{height:6px;cursor:row-resize}
+#vsplit{width:6px;cursor:col-resize}
+.split::after{content:"";position:absolute;background:#fff;opacity:.8;border-radius:2px}
+#hsplit::after{left:50%;top:2px;width:28px;height:2px;margin-left:-14px}
+#vsplit::after{top:50%;left:2px;height:28px;width:2px;margin-top:-14px}
+body.dragging{user-select:none}
+body.dragging canvas{pointer-events:none}
+main.no-toc #toc{display:none}
+main.no-right #right{display:none}
+header .toggle.off{background:var(--soft);color:var(--muted)}
+.tgrid{display:grid;grid-template-columns:1fr 1fr;gap:4px 12px;font-size:13.5px}
+.tgrid .src{font-family:Georgia,"Noto Serif TC",serif;color:#444;background:var(--soft);padding:6px 8px;border-radius:6px;user-select:text}
+.tgrid .zh{padding:6px 8px;border-radius:6px;border:1px solid var(--line);user-select:text}
+.tgrid .head{font-weight:700}
+.tgrid .zh.pending{color:var(--muted);font-style:italic}
+.tgrid.only-zh{grid-template-columns:1fr}.tgrid.only-zh .src{display:none}
+#sidebox .pagetext{white-space:pre-wrap;font-family:Georgia,"Noto Serif TC",serif;font-size:13.5px;background:var(--soft);padding:8px 10px;border-radius:6px;user-select:text}
+#sidebox .hit{padding:5px 8px;border-radius:6px;background:var(--soft);margin:4px 0;font-size:13px;cursor:pointer;font-family:Georgia,"Noto Serif TC",serif}
+#sidebox .hit:hover{outline:1px solid var(--accent)}
+mark{background:#ffe48a;padding:0 1px}
+/* 右欄 */
+#right{display:flex;flex-direction:column;min-width:0;min-height:0;background:var(--panel)}
+#tabs{display:flex;border-bottom:1px solid var(--line);padding:0 8px}
+#tabs button{border:none;border-bottom:2px solid transparent;border-radius:0;padding:9px 11px;background:none;color:var(--muted)}
+#tabs button.on{color:var(--ink);border-bottom-color:var(--accent);font-weight:600}
+.tabpane{display:none;overflow:auto;padding:14px 16px 50px;flex:1}
+.tabpane.on{display:block}
+h2{font-size:14.5px;margin:16px 0 7px}
+h2:first-child{margin-top:0}
+.note{font-size:12.5px;color:var(--muted)}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.field{margin-bottom:10px}
+.field>label{display:block;font-weight:600;margin-bottom:3px;font-size:13.5px}
+.banner{padding:7px 11px;border-radius:6px;font-size:13px;margin:6px 0}
+.banner.warn{background:var(--warn-soft);color:var(--warn)}
+.banner.info{background:var(--accent-soft);color:var(--accent)}
+.card{border:1px solid var(--line);border-radius:8px;padding:10px 12px;margin-bottom:8px;background:#fff}
+/* 題庫 */
+.qgroup{border:1px solid var(--line);border-radius:8px;margin-bottom:6px;background:#fff}
+.qgroup>summary{padding:6px 10px;cursor:pointer;font-weight:600;list-style:none;display:flex;justify-content:space-between}
+.qgroup>summary::-webkit-details-marker{display:none}
+.qgroup>summary .note{font-weight:400}
+.qgroup .qs{padding:0 8px 8px;display:flex;flex-wrap:wrap;gap:5px}
+.qbtn{font-size:13px;padding:3px 9px;border-radius:14px;background:var(--soft);border:1px solid transparent}
+.qbtn:hover{border-color:var(--accent);background:#fff}
+.qbtn.custom{background:#f1ebf6}
+.qbtn.on{background:var(--accent);color:#fff}
+.need{font-size:11px;opacity:.7;margin-left:2px}
+#composer{border:1px solid var(--accent);border-radius:8px;padding:10px 12px;margin-top:10px;background:#fbfcfe}
+#composer .lbl{font-weight:600;font-size:13px;margin:6px 0 3px}
+pre.prev{white-space:pre-wrap;font-size:12.5px;background:var(--soft);padding:8px 10px;border-radius:6px;max-height:180px;overflow:auto;margin:4px 0;font-family:inherit}
+/* 筆記 */
+.nsec h3{font-size:14px;margin:14px 0 6px;padding-bottom:3px;border-bottom:1px solid var(--line)}
+.nitem .q{font-weight:600}
+.nitem .meta{font-size:12px;color:var(--muted)}
+.nitem textarea{font-size:13px;margin-top:4px;min-height:80px}
+table.t{border-collapse:collapse;width:100%;font-size:13px}
+table.t th,table.t td{border:1px solid var(--line);padding:5px 8px;text-align:left;vertical-align:top}
+table.t th{background:var(--soft)}
+#toast{position:fixed;bottom:18px;left:50%;transform:translateX(-50%);background:#2b2b2b;color:#fff;padding:8px 16px;border-radius:6px;font-size:13px;opacity:0;transition:opacity .2s;pointer-events:none;z-index:9}
+#toast.on{opacity:.95}
+.empty{color:var(--muted);text-align:center;padding:30px 10px}
+main.narrow #toc{max-height:140px;border-right:none;border-bottom:1px solid var(--line)}
+main.narrow #left{border-right:none}
+main.narrow #right{border-top:1px solid var(--line)}
+</style>
+</head>
+<body>
+<header>
+  <h1>文獻閱讀提問工作台</h1>
+  <span class="file" id="fileLabel">尚未開啟文獻</span>
+  <button id="tocToggle" class="small toggle" title="收合或展開左側章節欄">☰ 章節欄</button>
+  <button id="rightToggle" class="small toggle" title="收合或展開右側提問欄">提問欄 ☰</button>
+  <button id="openBtn" class="primary">開啟 PDF</button>
+  <input type="file" id="fileInput" accept="application/pdf" hidden>
+</header>
+<main>
+  <!-- 章節 -->
+  <nav id="toc">
+    <h3>章節</h3>
+    <div id="secList"><div class="note" style="padding:0 12px">開啟 PDF 後，會自動列出章節。</div></div>
+    <div class="addsec"><input type="text" id="newSec" placeholder="手動新增，如 3.4.4" style="padding:2px 6px;font-size:12.5px"><button class="small" id="addSecBtn">＋</button></div>
+    <div class="note" style="padding:0 12px">點章節會跳頁，並設為提問範圍。目錄是自動偵測的，可能漏抓或抓錯。</div>
+  </nav>
+
+  <!-- PDF -->
+  <section id="left">
+    <div id="pdfbar">
+      <button id="prevBtn" class="small">◀</button>
+      <input type="number" id="pageInput" min="1" value="1"><span class="note" id="pageTotal">/ 0</span>
+      <button id="nextBtn" class="small">▶</button>
+      <button id="zoomOut" class="small">－</button><button id="zoomIn" class="small">＋</button><button id="zoomFit" class="small">適寬</button>
+      <span style="flex:1"></span>
+      <input type="search" id="searchBox" placeholder="在原文中搜尋">
+      <button id="pageTextBtn" class="small" title="顯示本頁文字，可以選取後拿去提問">本頁文字</button>
+      <button id="transBtn" class="small primary" title="把原文翻譯成繁體中文">中文翻譯</button>
+    </div>
+    <div id="pdfrow">
+    <div id="viewer">
+      <div id="drop">
+        <div style="font-size:15px">把 PDF 拖到這裡，或按右上角「開啟 PDF」</div>
+        <div class="note">檔案只在你的瀏覽器裡處理，這個網頁不會上傳。<br>把論文交給 ChatGPT、Gemini、Claude、Copilot 等 AI 時，檔案會送到那個服務；<br>未公開或有授權限制的文件，請先確認可以提供給第三方。</div>
+      </div>
+      <canvas id="canvas" hidden></canvas>
+    </div>
+    <div id="vsplit" class="split" title="拖曳調整寬度"></div>
+    <div id="transSide"></div>
+    </div>
+    <div id="hsplit" class="split" title="拖曳調整高度"></div>
+    <div id="sidebox"></div>
+  </section>
+
+  <!-- 右側 -->
+  <section id="right">
+    <nav id="tabs">
+      <button data-tab="ask" class="on">提問</button>
+      <button data-tab="notes">筆記 <span id="noteCount" class="note"></span></button>
+      <button data-tab="compare">多篇比較</button>
+      <button data-tab="settings">設定與題庫</button>
+    </nav>
+
+    <!-- 提問 -->
+    <div class="tabpane on" id="tab-ask">
+      <div id="paperMeta"></div>
+      <div class="row field" style="margin-top:6px">
+        <div style="flex:1;min-width:160px"><label class="note">提問範圍（章節）</label><input type="text" id="scope" list="scopeList" placeholder="整篇"><datalist id="scopeList"></datalist></div>
+        <div style="flex:1.4;min-width:200px"><label class="note">句子、名詞或統計結果（從原文選取或貼上）</label><div class="row" style="flex-wrap:nowrap;gap:4px"><input type="text" id="snippet" placeholder="例：M = 4.48, SD = 0.86"><button class="small" id="snipTrans" title="用瀏覽器內建翻譯翻成中文">譯</button><button class="small" id="snipClear" title="清除句子">清除</button></div><div class="note" id="snipZh"></div></div>
+      </div>
+      <div class="row" style="margin-bottom:8px"><button class="small" id="useSel">用「本頁文字」中選取的內容</button><span class="note">PDF 畫面不能直接選字，請按左上的「本頁文字」，選取後再按這裡。</span></div>
+
+      <div id="qlib"></div>
+
+      <div id="composer">
+        <div class="row" style="justify-content:space-between"><b>這次的問題</b><span class="note" id="composerHint">點上面的問題，或直接寫你的問題</span></div>
+        <textarea id="qText" rows="3" placeholder="例：3.2.4 的核心為何？"></textarea>
+        <div class="row" style="margin-top:6px">
+          <label class="row note" style="gap:4px"><input type="checkbox" id="withRules" checked> 附上回答規則</label>
+          <label class="row note" style="gap:4px"><input type="checkbox" id="withMeta" checked> 附上文獻名稱</label>
+          <span style="flex:1"></span>
+          <button class="small" id="saveToLib">加入我的題庫</button>
+          <button class="primary" id="copyQ">複製提問</button>
+        </div>
+        <details><summary class="note" style="cursor:pointer">預覽完整提問</summary><pre class="prev" id="qPreview"></pre></details>
+        <div class="lbl">貼回 AI 的回答</div>
+        <textarea id="answer" rows="6" placeholder="把 AI 的回答貼在這裡，存成筆記"></textarea>
+        <div class="row" style="margin-top:6px">
+          <span class="note">存到筆記的</span><select id="target" style="width:auto"></select>
+          <span style="flex:1"></span>
+          <button class="primary" id="saveNote">存成筆記</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- 筆記 -->
+    <div class="tabpane" id="tab-notes">
+      <div class="row" style="justify-content:space-between">
+        <div class="note">筆記依你的固定架構排序，可以直接修改。</div>
+        <div class="row"><button id="dlTrans" class="small">下載譯文</button><button id="copyMd" class="small">複製 Markdown</button><button id="dlMd" class="primary small">下載 Obsidian 筆記</button></div>
+      </div>
+      <div id="notesArea"></div>
+    </div>
+
+    <!-- 比較 -->
+    <div class="tabpane" id="tab-compare">
+      <h2>選擇要比較的文獻</h2>
+      <div class="note">列出的是你在這個網頁開過的文獻。請在 AI 工具裡上傳這幾篇的 PDF。</div>
+      <div id="cmpPapers"></div>
+      <label class="row note" style="gap:4px;margin:6px 0"><input type="checkbox" id="cmpWithNotes"> 附上我在各篇筆記中整理的 IMRD、主要理論、研究方法（AI 沒有原文時可用）</label>
+      <h2>比較問題</h2>
+      <div id="cmpLib"></div>
+      <div class="card" style="border-color:var(--accent)">
+        <b>這次的問題</b>
+        <textarea id="cmpText" rows="3"></textarea>
+        <div class="row" style="margin-top:6px"><span style="flex:1"></span><button class="primary" id="cmpCopy">複製提問</button></div>
+        <details><summary class="note" style="cursor:pointer">預覽完整提問</summary><pre class="prev" id="cmpPreview"></pre></details>
+        <div style="font-weight:600;font-size:13px;margin-top:6px">貼回 AI 的回答</div>
+        <textarea id="cmpAnswer" rows="6"></textarea>
+        <div class="row" style="margin-top:6px"><span style="flex:1"></span><button class="primary" id="cmpSave">存成比較筆記</button></div>
+      </div>
+      <h2>比較筆記</h2>
+      <div class="row field"><input type="text" id="cmpTitle" placeholder="筆記名稱，例：Ainsworth 與 van Weert 比較" style="flex:1"><button class="small" id="cmpDl">下載 Obsidian 筆記</button></div>
+      <div id="cmpNotes"></div>
+    </div>
+
+    <!-- 設定 -->
+    <div class="tabpane" id="tab-settings">
+      <h2>我的研究情境</h2>
+      <div class="field"><textarea id="myContext" rows="2" placeholder="例：海關入境旅客宣導（禁止攜帶動植物產品、非洲豬瘟防疫），想了解圖文設計如何影響旅客理解"></textarea>
+      <div class="note">「用我的情境舉例」「對我的研究有什麼價值」這類問題會帶入這段文字。</div></div>
+
+      <h2>回答規則</h2>
+      <textarea id="rulesText" rows="7" style="font-size:13px"></textarea>
+      <div class="row" style="margin-top:4px"><button class="small" id="rulesReset">恢復預設</button></div>
+
+      <h2>文獻資訊</h2>
+      <div id="metaEdit" class="note">開啟 PDF 後可以修改作者、年份、標題。</div>
+
+      <h2>我的題庫</h2>
+      <div class="note">你加入的問題會顯示成紫色按鈕。可以匯出給同學，同學匯入後就有同一套問題。</div>
+      <div id="customList" style="margin-top:6px"></div>
+      <div class="row" style="margin-top:6px">
+        <button class="small" id="libExport">匯出題庫</button>
+        <button class="small" id="libImportBtn">匯入題庫</button><input type="file" id="libImportFile" accept=".json" hidden>
+      </div>
+
+      <h2>文獻庫與備份</h2>
+      <div class="note">紀錄存在這個瀏覽器裡，依 PDF 內容辨識，改檔名也認得。清除瀏覽器資料後會消失，請定期下載備份。</div>
+      <div id="paperList" style="margin-top:6px"></div>
+      <div class="row" style="margin-top:6px">
+        <button class="small" id="bkExport">下載全部備份</button>
+        <button class="small" id="bkImportBtn">匯入備份</button><input type="file" id="bkImportFile" accept=".json" hidden>
+      </div>
+    </div>
+  </section>
+</main>
+<div id="toast"></div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+<script>
+"use strict";
+const PDFJS_WORKER = "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";
+
+/* ================= 筆記架構 ================= */
+const NOTE_SECTIONS = ["導讀","IMRD","主要理論","關鍵名詞","研究方法","逐節筆記","名詞與統計解釋","批判評論","與我的研究","其他"];
+
+/* ================= 預設題庫（依你在 Copilot 的提問整理） =================
+   need: section = 需要指定章節；snippet = 需要句子或名詞；context = 會帶入研究情境 */
+const QLIB = [
+ {cat:"1. 先導讀", hint:"每篇的第一步", whole:true, qs:[
+  {id:"g1", label:"每章節在說什麼＋核心", note:"導讀", q:"請依原文章節順序，告訴我這篇文獻每一章節在說什麼，以及整篇的核心。用表格呈現：章節｜主要內容｜這一節的核心。最後用 2–3 句說明整篇研究在做什麼。"},
+  {id:"g2", label:"應該怎麼讀", note:"導讀", q:"這篇文獻應該怎麼閱讀才能比較好理解？請建議閱讀順序，指出哪些章節是重點、哪些可以先略讀，以及讀之前需要先懂哪些概念。"},
+  {id:"g3", label:"列出參考文獻", note:"導讀", q:"請條列本文獻提及的重要參考文獻，並說明每一篇在本文中被用來支持什麼論點。"},
+ ]},
+ {cat:"2. 固定整理", hint:"IMRD／理論／名詞／方法", whole:true, qs:[
+  {id:"t0", label:"四項一次整理", note:"IMRD", q:"列出這篇文獻的：\n1. IMRD：緒論、方法、結果、討論各自的本文內容\n2. 主要理論：理論或理論取向、核心主張、在本文的作用\n3. 關鍵名詞：英文原文、本文中的意思\n4. 研究方法：研究設計、研究對象與樣本、實驗條件或分組、測量工具與量表、資料蒐集程序、分析方法\n各項請用表格呈現。若不是實證研究（例如概念性文章），請說明 IMRD 和研究方法要怎麼對應。"},
+  {id:"t1", label:"IMRD", note:"IMRD", q:"列出這篇文獻的 IMRD：緒論、方法、結果、討論各自的本文內容，用表格呈現。若不是實證研究（例如概念性或回顧文章），請說明各部分對應到原文哪些章節。"},
+  {id:"t2", label:"主要理論", note:"主要理論", q:"列出這篇文獻的主要理論：理論或理論取向、核心主張、在本文的作用，用表格呈現。請區分「本文主要採用或提出的理論」與「文獻回顧中只是提及的理論」，並註明出現在哪些章節。"},
+  {id:"t3", label:"關鍵名詞", note:"關鍵名詞", q:"條列本文獻的關鍵名詞，用表格呈現：名詞（中文）｜英文原文｜本文中的意思（簡短解釋）｜出現章節。"},
+  {id:"t4", label:"研究方法", note:"研究方法", q:"列出這篇文獻的研究方法：研究設計、研究對象與樣本（人數、排除標準）、實驗條件或分組、測量工具與量表（題數、計分方式、出處）、資料蒐集程序、分析方法。原文沒有交代的項目請直接寫「原文未交代」。"},
+  {id:"t5", label:"研究假設", note:"IMRD", q:"列出本文的研究問題或研究假設（如 H1、H2…），每一個說明：內容、依據的理論或文獻、在結果中是否獲得支持（附對應章節或表號）。"},
+ ]},
+ {cat:"3. 逐節追問", hint:"請先選章節", qs:[
+  {id:"s1", label:"這節在說什麼、核心", note:"逐節筆記", need:"section", q:"{section} 在說什麼？核心為何？"},
+  {id:"s2", label:"這節的筆記重點", note:"逐節筆記", need:"section", q:"請把 {section} 整理成筆記重點，條列呈現。"},
+  {id:"s3", label:"整理成表格", note:"逐節筆記", need:"section", q:"請把 {section} 的內容整理成表格。"},
+  {id:"s4", label:"研究發現表＋對應假設", note:"逐節筆記", need:"section", q:"請把 {section} 的研究發現整理成表格：發現｜關鍵數據（照原文抄錄）｜對應哪個假設｜是否支持。"},
+  {id:"s5", label:"底下各項分別在說什麼", note:"逐節筆記", need:"section", q:"{section} 底下列出的各小節或各項目，分別在說什麼？"},
+  {id:"s6", label:"和前後章節的關係", note:"逐節筆記", need:"section", q:"{section} 在整篇文章中扮演什麼角色？和前後章節是什麼關係？為什麼放在這裡？"},
+ ]},
+ {cat:"4. 句子、名詞與統計", hint:"請先選取句子", qs:[
+  {id:"e1", label:"這句話是什麼意思", note:"名詞與統計解釋", need:"snippet", q:"「{snippet}」\n這句話是什麼意思？請先說明它在原文的位置與上下文，再用白話解釋。"},
+  {id:"e2", label:"幫我簡化", note:"名詞與統計解釋", need:"snippet", q:"「{snippet}」\n請把這句話簡化成一兩句白話，意思不能改變。"},
+  {id:"e3", label:"解釋名詞", note:"名詞與統計解釋", need:"snippet", q:"「{snippet}」在本文中是什麼意思？請說明一般定義、本文中的用法，以及出現在哪些章節。"},
+  {id:"e4", label:"統計結果怎麼讀", note:"名詞與統計解釋", need:"snippet", q:"「{snippet}」\n這段統計結果怎麼讀？請逐一說明每個符號和數字代表什麼，以及作者的結論（有無顯著差異、有無關聯、效果方向）是看哪一個數字判斷的。"},
+  {id:"e5", label:"這是什麼統計方法或概念", note:"名詞與統計解釋", need:"snippet", q:"「{snippet}」是什麼統計方法或研究概念？請用沒有統計背景也能懂的方式說明，並說明本文為什麼使用它、怎麼使用。"},
+  {id:"e6", label:"怎麼從表或圖看出結論", note:"名詞與統計解釋", need:"snippet", q:"如何從 {snippet} 看出作者的結論？請指出要看哪一欄、哪一列或哪個數字。數字請照原文抄錄。"},
+ ]},
+ {cat:"5. 方法細節", hint:"研究實際上怎麼做", qs:[
+  {id:"m1", label:"這個變項實際怎麼測量", note:"研究方法", need:"snippet", q:"作者實際上如何測量或操作「{snippet}」？原文有沒有交代具體程序？沒有交代的部分請直接說明。"},
+  {id:"m2", whole:true, label:"例外情況怎麼處理", note:"研究方法", q:"研究過程中可能出現的例外情況（例如受測者中途離開、資料不完整、極端值），作者如何處理？原文有沒有交代排除標準？"},
+  {id:"m3", whole:true, label:"量表題目在哪裡", note:"研究方法", q:"本文使用的量表或問卷，完整題目有沒有列在原文（含附錄）？在哪一節或哪個附錄？如果沒有列出，原文指出的出處是哪篇文獻？請不要自行補上題目。"},
+  {id:"m4", label:"這算不算設計缺失", note:"批判評論", need:"snippet", q:"關於「{snippet}」，這算是研究設計的缺失嗎？請區分「作者自己承認的限制」和「你的推論」。"},
+  {id:"m5", whole:true, label:"前測或操弄檢核的用意", note:"研究方法", q:"本文的前測、操弄檢核或預試，目的是什麼？結果如何？對主要結果的可信度有什麼影響？"},
+ ]},
+ {cat:"6. 批判評論", hint:"含教授的六個面向", whole:true, qs:[
+  {id:"c1", label:"邏輯性、嚴謹性、缺失", note:"批判評論", q:"請依批判性思維探討這篇文獻的邏輯性、嚴謹性以及缺失。每一點請附原文依據（章節或表號），並區分「原文記載」與「AI 推論」。"},
+  {id:"c2", label:"教授六面向評論", note:"批判評論", q:"請依以下六個面向評論這篇文獻，用表格呈現：評論面向｜文獻實際內容（附章節）｜優點｜不足或疑問。\n1. 研究主題及研究目的的適切性\n2. 文獻探討是否完整充實\n3. 研究方法是否合理\n4. 分析對象與資料蒐集方法\n5. 變數使用是否合宜，以及分析成果\n6. 討論、結論、研究限制"},
+  {id:"c3", label:"結果與預期相符或不符", note:"批判評論", q:"哪些研究結果與作者的預期（假設）相符？哪些不符？作者在討論中如何解釋不符的結果？有沒有假設在討論中沒有被回應？"},
+  {id:"c4", label:"結論有沒有超出證據", note:"批判評論", q:"作者的結論有沒有超出研究結果能支持的範圍？例如把相關說成因果、把特定樣本推論到其他族群。請附原文依據。"},
+ ]},
+ {cat:"7. 與我的研究", hint:"會帶入研究情境", qs:[
+  {id:"r1", label:"用我的情境舉例", note:"與我的研究", need:"context", q:"請用我的情境（{context}）舉一個簡單的例子，說明{scopeOrSnippet}。"},
+  {id:"r2", whole:true, label:"為什麼是我的關鍵文獻", note:"與我的研究", need:"context", q:"我的研究情境是：{context}\n請說明這篇為什麼可以成為我的關鍵文獻：\n- 能否支持我的研究背景、研究問題或研究缺口？\n- 哪些理論、變數、實驗設計、量表或資料分析做法值得參考？\n- 既有研究留下哪些尚未處理的問題？"},
+  {id:"r3", whole:true, label:"能不能套用到我的情境", note:"與我的研究", need:"context", q:"我的研究情境是：{context}\n這篇的結論能不能應用到我的情境？哪些條件相同、哪些不同（對象、媒介、任務、文化）？套用時要注意什麼？"},
+ ]},
+];
+
+const CMP_LIB = [
+ {id:"x1", label:"歸納異同", q:"請歸納這幾篇文獻的異同：\n- 各篇研究做了什麼？\n- 有哪些相同點？\n- 有哪些差異點？\n- 比較後可以歸納出什麼？"},
+ {id:"x2", label:"IMRD／理論／結果比較表", q:"請比較這幾篇文獻的 1. IMRD、2. 主要理論、3. 研究結果的異同，用表格呈現，每一格附章節依據。"},
+ {id:"x3", label:"理論與結果是否相斥", q:"這幾篇文獻的理論主張與實驗結果之間，有沒有相互矛盾或相斥的地方？如果有，可能的原因是什麼（樣本、情境、材料、測量方式）？請區分原文記載與 AI 推論。"},
+ {id:"x4", label:"各自的角色", q:"這幾篇文獻在我的研究中分別扮演什麼角色？例如一篇提供設計架構、一篇提供測量與實驗方法。請用一句話說明每篇的主要任務，並用簡單的例子說明兩者如何互補。", ctx:true},
+ {id:"x5", label:"為什麼是我的關鍵文獻", q:"我的研究情境是：{context}\n請說明這幾篇為什麼是我的關鍵文獻，對我的研究有何參考價值：能否支持研究背景、問題或缺口？哪些理論、變數、設計、量表或分析值得參考？還留下哪些尚未處理的問題？", ctx:true},
+ {id:"x6", label:"六面向分別評論", q:"請針對每一篇文獻，分別用表格依以下六個面向評論：研究主題及目的適切性、文獻探討完整充實、研究方法合理、分析對象與資料蒐集方法、變數使用合宜及分析成果、討論結論與研究限制。"},
+ {id:"x7", label:"期末報告大綱", q:"請依這幾篇文獻規劃一份 15 分鐘的報告大綱：每一頁的標題、重點、對應的文獻章節，以及建議的圖表。最後列出老師可能追問的 5 個問題。"},
+];
+
+const DEFAULT_RULES = `【回答規則】
+- 只根據我提供的文獻回答；需要用到外部知識時，請另外標明。
+- 用臺灣繁體中文，專有名詞保留英文原文。
+- 重要內容請註明原文章節、表圖編號，必要時附一小段原文。
+- 區分「原文記載」與「AI 推論」；原文沒寫的請直接說「原文未交代」，不要自行補齊。
+- 如果內容是作者引用其他研究，而不是本文的發現，請說明。
+- 數字照原文抄錄，不要自行計算。`;
+
+/* ================= 狀態 ================= */
+let P = null;              // 目前文獻紀錄
+let SET = loadJSON("lq:settings", {context:"", rules:DEFAULT_RULES, custom:[]});
+let CMP = loadJSON("lq:compare", {notes:[], selected:[], title:""});
+let pdfDoc=null, pageTexts=[], curPage=1, zoom=null, renderTask=null, activeQ=null;
+
+function newPaper(key, sha, file){
+  const meta = parseName(file?file.name:"");
+  return {key, sha, fileName:file?file.name:"", pageCount:0, title:meta.title, authors:meta.authors, year:meta.year, sections:[], notes:[], created:new Date().toISOString(), updated:null};
+}
+function parseName(name){
+  const stem = String(name||"").replace(/\.pdf$/i,"").replace(/_/g," ").trim();
+  const m = stem.match(/^(.*?)[（(]\s*(\d{4})\s*[）)]\s*(.*)$/);
+  if(m) return {authors:m[1].replace(/[,，\s]+$/,"").trim(), year:m[2], title:m[3].trim()||stem};
+  return {authors:"", year:"", title:stem};
+}
+
+/* ================= 工具 ================= */
+const $ = s=>document.querySelector(s);
+const esc = s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+function loadJSON(k,def){ try{ const v=localStorage.getItem(k); return v?Object.assign(structuredClone(def),JSON.parse(v)):structuredClone(def); }catch(e){ return structuredClone(def); } }
+function saveJSON(k,v){ try{ localStorage.setItem(k,JSON.stringify(v)); return true; }catch(e){ toast("瀏覽器儲存空間不足或被停用，請下載備份"); return false; } }
+function toast(m){ const t=$("#toast"); t.textContent=m; t.classList.add("on"); clearTimeout(t._h); t._h=setTimeout(()=>t.classList.remove("on"),2200); }
+async function copyText(txt, doc=document){ const w=doc.defaultView||window;
+  try{ await w.navigator.clipboard.writeText(txt); toast("已複製，貼到你的 AI 工具"); }
+  catch(e){ const ta=doc.createElement("textarea"); ta.value=txt; doc.body.appendChild(ta); ta.select(); try{doc.execCommand("copy"); toast("已複製");}catch(_){toast("無法自動複製，請手動選取");} ta.remove(); } }
+function download(name,text,type="text/markdown;charset=utf-8"){ const a=document.createElement("a"); a.href=URL.createObjectURL(new Blob([text],{type})); a.download=name; a.click(); setTimeout(()=>URL.revokeObjectURL(a.href),2000); }
+const safeName = s=>String(s||"文獻").replace(/\.pdf$/i,"").replace(/[^\p{L}\p{N} ._（）()-]/gu,"_").slice(0,90);
+const today = ()=>new Date().toISOString().slice(0,10);
+const uid = ()=>Date.now().toString(36)+Math.random().toString(36).slice(2,6);
+
+/* ================= 文獻庫 ================= */
+function index(){ return loadJSON("lq:index",{list:[]}).list; }
+function savePaper(){
+  if(!P) return; P.updated=new Date().toISOString();
+  saveJSON("lq:paper:"+P.key, P);
+  const list=index().filter(x=>x.key!==P.key);
+  list.unshift({key:P.key, fileName:P.fileName, title:P.title, authors:P.authors, year:P.year, notes:P.notes.length, updated:P.updated});
+  saveJSON("lq:index",{list:list.slice(0,200)});
+}
+function getPaper(key){ try{ const v=localStorage.getItem("lq:paper:"+key); return v?JSON.parse(v):null; }catch(e){ return null; } }
+let _st=null; function saveSoon(){ clearTimeout(_st); _st=setTimeout(savePaper,400); }
+function saveSet(){ saveJSON("lq:settings",SET); }
+function saveCmp(){ saveJSON("lq:compare",CMP); }
+
+/* ================= 版面 ================= */
+let UI=loadJSON("lq:ui",{toc:true,right:true,sideH:300,transPos:"bottom",transW:520});
+function saveUI(){ saveJSON("lq:ui",UI); }
+function applyLayout(){
+  const m=document.querySelector("main");
+  m.classList.toggle("no-toc",!UI.toc); m.classList.toggle("no-right",!UI.right);
+  const w=window.innerWidth, narrow=w<=820;
+  m.classList.toggle("narrow",narrow);
+  if(narrow){ // 窄視窗：上下堆疊
+    m.style.gridTemplateColumns="minmax(0,1fr)";
+    m.style.gridTemplateRows=[UI.toc?"auto":"", "minmax(0,1fr)", UI.right?"minmax(0,1fr)":""].filter(Boolean).join(" ");
+  } else {
+    m.style.gridTemplateColumns=[UI.toc?(w<1100?"160px":"200px"):"", "minmax(260px,1fr)", UI.right?(w<1100?"minmax(340px,1fr)":"minmax(420px,1.05fr)"):""].filter(Boolean).join(" ");
+    m.style.gridTemplateRows="minmax(0,1fr)";
+  }
+  $("#tocToggle").classList.toggle("off",!UI.toc); $("#rightToggle").classList.toggle("off",!UI.right);
+  $("#tocToggle").textContent=UI.toc?"☰ 收合章節欄":"☰ 章節欄";
+  $("#rightToggle").textContent=UI.right?"收合提問欄 ☰":"提問欄 ☰";
+  $("#transSide").style.width=UI.transW+"px";
+  clearTimeout(window._lay); window._lay=setTimeout(()=>{ if(zoom===null) renderPage(); },120);
+}
+function showSide(mode){
+  const box=$("#sidebox"); box.dataset.mode=mode; box.style.display="block"; box.style.height=UI.sideH+"px"; $("#hsplit").style.display="block";
+  if(mode!=="trans" && UI.transPos==="bottom") transOpen=false;
+  return box;
+}
+function hideSide(){ const box=$("#sidebox"); box.style.display="none"; box.dataset.mode=""; $("#hsplit").style.display="none"; }
+function dragSplit(el, onMove){
+  el.addEventListener("mousedown",e=>{ e.preventDefault(); el.classList.add("drag"); document.body.classList.add("dragging");
+    const mv=ev=>onMove(ev); const up=()=>{ el.classList.remove("drag"); document.body.classList.remove("dragging"); window.removeEventListener("mousemove",mv); window.removeEventListener("mouseup",up); saveUI(); if(zoom===null) renderPage(); };
+    window.addEventListener("mousemove",mv); window.addEventListener("mouseup",up); });
+}
+
+/* ================= PDF ================= */
+const pdfReady = (async()=>{
+  if(!window.pdfjsLib) return false;
+  try{ const b=await (await fetch(PDFJS_WORKER)).blob(); pdfjsLib.GlobalWorkerOptions.workerSrc=URL.createObjectURL(b); }
+  catch(e){ pdfjsLib.GlobalWorkerOptions.workerSrc=PDFJS_WORKER; }
+  return true;
+})();
+async function sha256(buf){ try{ const h=await crypto.subtle.digest("SHA-256",buf); return [...new Uint8Array(h)].map(b=>b.toString(16).padStart(2,"0")).join(""); }catch(e){ return null; } }
+
+async function openPdf(file){
+  if(!(await pdfReady)){ toast("PDF 元件載入失敗，請確認網路連線後重新整理"); return; }
+  const buf=await file.arrayBuffer();
+  const sha=await sha256(buf.slice(0));
+  const key=sha?sha.slice(0,24):("n:"+file.name+":"+file.size);
+  try{ pdfDoc=await pdfjsLib.getDocument({data:new Uint8Array(buf)}).promise; }
+  catch(e){ toast("無法開啟這份 PDF："+e.message); return; }
+  const prev=getPaper(key);
+  if(prev){ P=prev; P.fileName=file.name; toast("已接續這份文獻先前的筆記"); }
+  else P=newPaper(key,sha,file);
+  P.pageCount=pdfDoc.numPages;
+  $("#drop").hidden=true; $("#canvas").hidden=false; if($("#sidebox").dataset.mode!=="trans") hideSide();
+  curPage=1; zoom=null;
+  await extractText();
+  if(!P.sections.filter(s=>!s.manual).length){ const auto=await detectSections(); P.sections=[...auto, ...P.sections.filter(s=>s.manual)]; }
+  const chars=pageTexts.reduce((a,p)=>a+p.exact.length,0);
+  if(chars<30*pageTexts.length) toast("這份 PDF 幾乎沒有文字層（可能是掃描檔），章節偵測和搜尋無法使用");
+  savePaper(); renderPage(); renderAll();
+}
+
+async function extractText(){
+  pageTexts=[];
+  for(let p=1;p<=pdfDoc.numPages;p++){
+    const tc=await (await pdfDoc.getPage(p)).getTextContent();
+    let s=""; for(const it of tc.items){ if(typeof it.str!=="string") continue; s+=it.str; s+=it.hasEOL?"\n":" "; }
+    const norm=normalize(s);
+    pageTexts.push({raw:s, exact:s.replace(/\s+/g," ").trim(), norm, normLower:norm.toLowerCase()});
+  }
+}
+
+async function renderPage(){
+  if(!pdfDoc) return;
+  curPage=Math.max(1,Math.min(pdfDoc.numPages,curPage));
+  $("#pageInput").value=curPage; $("#pageTotal").textContent="/ "+pdfDoc.numPages;
+  const page=await pdfDoc.getPage(curPage);
+  const base=page.getViewport({scale:1});
+  const fit=($("#viewer").clientWidth-36)/base.width;
+  const scale=zoom??fit, dpr=window.devicePixelRatio||1;
+  const vp=page.getViewport({scale:scale*dpr}); const c=$("#canvas");
+  c.width=vp.width; c.height=vp.height; c.style.width=(vp.width/dpr)+"px"; c.style.height=(vp.height/dpr)+"px";
+  if(renderTask){ try{renderTask.cancel();}catch(e){} }
+  renderTask=page.render({canvasContext:c.getContext("2d"),viewport:vp});
+  try{ await renderTask.promise; }catch(e){}
+  if($("#sidebox").dataset.mode==="page") showPageText();
+  if(transOpen) renderTrans();
+  highlightToc();
+}
+function gotoPage(p){ curPage=p; renderPage(); $("#viewer").scrollTop=0; }
+
+/* ================= 章節偵測 ================= */
+const H_NAMED=/^(abstract|introduction|background|theoretical (background|framework)|literature review|related work|the present (study|research)|hypothes[ie]s|methods?|methodology|materials? and methods?|participants|procedure|measures|results?|findings|general discussion|discussion|conclusions?|limitations( and future research)?|implications|references|appendix( [a-z])?)\b.{0,40}$/i;
+const H_NUM=/^(\d{1,2}(\.\d{1,2}){0,3})\.?\s+(\S.{1,90})$/;
+const H_ZH=/^(摘要|緒論|前言|文獻探討|研究方法|研究結果|結果與討論|討論|結論|參考文獻|附錄|第[一二三四五六七八九十]+[章節].{0,30}|[壹貳參肆伍陸柒捌玖拾]、.{1,30}|[一二三四五六七八九十]、.{1,30})$/;
+function headingOf(l){
+  if(l.length<3||l.length>100) return null;
+  const m=l.match(H_NUM);
+  if(m){ const head=m[3];
+    if(/^[A-Z\u4e00-\u9fff]/.test(head) && /[A-Za-z\u4e00-\u9fff]{3}/.test(head) && !/[.;:,]$/.test(head) && (head.match(/\d/g)||[]).length<6 && +m[1].split(".")[0]<=20 && head.split(" ").length<=14) return {level:m[1].split(".").length};
+    return null; }
+  if(H_NAMED.test(l) && l.split(" ").length<=8) return {level:1};
+  if(H_ZH.test(l)) return {level:1};
+  return null;
+}
+async function detectSections(){
+  const out=[];
+  try{
+    const ol=await pdfDoc.getOutline();
+    if(ol&&ol.length){
+      const walk=async(items,level)=>{ for(const it of items){
+        let page=null;
+        try{ const dest=typeof it.dest==="string"?await pdfDoc.getDestination(it.dest):it.dest; if(dest&&dest[0]) page=(await pdfDoc.getPageIndex(dest[0]))+1; }catch(e){}
+        out.push({title:String(it.title||"").trim(), page, level});
+        if(it.items&&it.items.length&&level<3) await walk(it.items,level+1);
+      }};
+      await walk(ol,1);
+      if(out.length>=3) return out;
+    }
+  }catch(e){}
+  // 沒有書籤：從文字推測標題
+  const res=[], seen=new Set();
+  pageTexts.forEach((pt,i)=>{
+    pt.raw.split("\n").forEach(line=>{
+      const l=line.replace(/\s+/g," ").trim();
+      const h=headingOf(l); const title=h?l:null, level=h?h.level:1;
+      if(!title) return;
+      const k=title.toLowerCase(); if(seen.has(k)) return; seen.add(k);
+      res.push({title, page:i+1, level});
+    });
+  });
+  return res.slice(0,120);
+}
+
+/* ================= 搜尋（正規化後比對） ================= */
+const CJK="\\u3000-\\u303f\\u3400-\\u9fff\\uf900-\\ufaff\\uff00-\\uffef";
+function normalize(s){
+  return String(s||"").normalize("NFKC")
+    .replace(/[\u2018\u2019\u201B\u2032]/g,"'").replace(/[\u201C\u201D\u201E\u2033]/g,'"')
+    .replace(/[\u2010\u2011\u2012\u2013\u2014\u2212]/g,"-")
+    .replace(/([A-Za-z])-[ \t]*\n\s*([a-z])/g,"$1$2")
+    .replace(/\s+/g," ")
+    .replace(new RegExp(`([${CJK}]) (?=[${CJK}])`,"g"),"$1").trim();
+}
+function searchPdf(q){
+  const qn=normalize(q).toLowerCase(); const hits=[];
+  if(!qn||!pdfDoc) return hits;
+  pageTexts.forEach((pt,p)=>{ let i=pt.normLower.indexOf(qn); while(i!==-1&&hits.length<60){ const a=Math.max(0,i-90),b=Math.min(pt.norm.length,i+qn.length+90); hits.push({page:p+1,before:(a?"…":"")+pt.norm.slice(a,i),match:pt.norm.slice(i,i+qn.length),after:pt.norm.slice(i+qn.length,b)+(b<pt.norm.length?"…":"")}); i=pt.normLower.indexOf(qn,i+1);} });
+  return hits;
+}
+function showSearch(q){
+  const box=showSide("search");
+  if(!pdfDoc){ box.innerHTML=`<div class="note">請先開啟 PDF。</div>`; return; }
+  const hits=searchPdf(q);
+  box.innerHTML=`<div class="row" style="justify-content:space-between"><b>「${esc(q)}」找到 ${hits.length} 處${hits.length>=60?"以上":""}</b><button class="small" data-close>關閉</button></div>
+    ${hits.length?"":`<div class="note">找不到。可能是原文沒有這個詞，或 PDF 的文字擷取不完整（例如掃描檔、特殊字型）。用 PDF 閱讀器搜尋再確認一次會比較保險。</div>`}
+    ${hits.map(h=>`<div class="hit" data-page="${h.page}"><b style="font-family:inherit">第 ${h.page} 頁</b>　${esc(h.before)}<mark>${esc(h.match)}</mark>${esc(h.after)}</div>`).join("")}`;
+}
+function showPageText(){
+  const box=showSide("page");
+  const t=pageTexts[curPage-1]; if(!t){ box.innerHTML=`<div class="note">請先開啟 PDF。</div>`; return; }
+  box.innerHTML=`<div class="row" style="justify-content:space-between"><b>第 ${curPage} 頁擷取到的文字</b><span class="row"><span class="note">選取一段後，到右邊按「用選取的內容」</span><button class="small" data-close>關閉</button></span></div>
+    <div class="pagetext">${esc(t.raw.trim()||"（這一頁沒有可擷取的文字）")}</div>
+    <div class="note" style="margin-top:4px">雙欄排版的文字順序可能錯亂，請對照上方原頁。</div>`;
+}
+
+/* ================= 提問組裝 ================= */
+function allQs(){ const out=[]; QLIB.forEach(g=>g.qs.forEach(q=>out.push(g.whole&&q.whole===undefined?{...q,whole:true}:q))); SET.custom.forEach(q=>out.push(q)); return out; }
+function scopeVal(){ return $("#scope").value.trim(); }
+function fillQ(q){
+  const sec=scopeVal(), snip=$("#snippet").value.trim(), ctx=SET.context.trim();
+  let t=q.q;
+  t=t.replace(/\{section\}/g, sec||"【請在上方選擇章節】");
+  t=t.replace(/\{snippet\}/g, snip||"【請貼上句子、名詞或統計結果】");
+  t=t.replace(/\{context\}/g, ctx||"【請到「設定與題庫」填寫你的研究情境】");
+  t=t.replace(/\{scopeOrSnippet\}/g, snip?`「${snip}」這個概念`:(sec?`${sec} 的核心概念`:"本文的核心概念"));
+  return t;
+}
+function paperLine(){
+  if(!P) return "";
+  const a=[P.authors,P.year].filter(Boolean).join("，");
+  return `文獻：${P.title||P.fileName}${a?`（${a}）`:""}`;
+}
+function fullPrompt(){
+  const parts=[];
+  if($("#withMeta").checked && P) parts.push(paperLine());
+  const sec=scopeVal(), q=$("#qText").value.trim();
+  if(sec && !q.includes(sec)) parts.push(`範圍：${sec}`);
+  parts.push(q||"（請輸入問題）");
+  if($("#withRules").checked) parts.push("\n"+SET.rules.trim());
+  return parts.join("\n");
+}
+function updatePreview(){ $("#qPreview").textContent=fullPrompt(); }
+
+function pickQ(id){
+  const q=allQs().find(x=>x.id===id); if(!q) return;
+  activeQ=q;
+  if(q.whole && scopeVal() && scopeVal()!=="整篇"){ $("#scope").value=""; highlightToc(); toast("這是針對整篇的問題，已把範圍改回整篇"); }
+  if(q.need==="section" && !scopeVal()) toast("這個問題需要先選章節（左側目錄或上方欄位）");
+  if(q.need==="snippet" && !$("#snippet").value.trim()) toast("這個問題需要先貼上句子、名詞或統計結果");
+  if(q.need==="context" && !SET.context.trim()) toast("請先到「設定與題庫」填寫你的研究情境");
+  $("#qText").value=fillQ(q); activeQ.filled=$("#qText").value;
+  $("#target").value=q.note||"其他";
+  $("#composerHint").textContent="可以直接修改問題的文字";
+  document.querySelectorAll(".qbtn").forEach(b=>b.classList.toggle("on",b.dataset.q===id));
+  updatePreview();
+  $("#composer").scrollIntoView({behavior:"smooth",block:"nearest"});
+}
+
+/* ================= 畫面 ================= */
+function renderQLib(){
+  const needTag={section:"需章節",snippet:"需句子",context:"情境"};
+  const groups=QLIB.map(g=>({...g, qs:[...g.qs, ...SET.custom.filter(c=>c.cat===g.cat)]}));
+  const others=SET.custom.filter(c=>!QLIB.some(g=>g.cat===c.cat));
+  if(others.length) groups.push({cat:"我的問題",hint:"",qs:others});
+  const open=loadJSON("lq:open",{v:["1. 先導讀","2. 固定整理","3. 逐節追問","4. 句子、名詞與統計"]}).v;
+  $("#qlib").innerHTML=groups.map(g=>`<details class="qgroup" data-cat="${esc(g.cat)}" ${open.includes(g.cat)?"open":""}><summary><span>${esc(g.cat)}</span><span class="note">${esc(g.hint||"")}</span></summary>
+    <div class="qs">${g.qs.map(q=>`<button class="qbtn ${q.custom?"custom":""}" data-q="${esc(q.id)}" title="${esc(q.q)}">${esc(q.label)}${q.need?`<span class="need">・${needTag[q.need]}</span>`:""}</button>`).join("")}</div></details>`).join("");
+}
+function renderTarget(){ $("#target").innerHTML=NOTE_SECTIONS.map(s=>`<option>${s}</option>`).join(""); }
+
+function renderToc(){
+  const list=$("#secList"), dl=$("#scopeList");
+  if(!P){ return; }
+  if(!P.sections.length){ list.innerHTML=`<div class="note" style="padding:0 12px">沒有偵測到章節，可以在下面手動新增。</div>`; }
+  else list.innerHTML=`<button class="sec" data-sec="">整篇</button>`+P.sections.map((s,i)=>`<button class="sec" data-sec="${i}" style="padding-left:${8+s.level*8}px">${esc(s.title)} ${s.page?`<small>p.${s.page}</small>`:""}${s.manual?` <small>✎</small>`:""}</button>`).join("");
+  dl.innerHTML=`<option value="整篇">`+P.sections.map(s=>`<option value="${esc(s.title)}">`).join("");
+  highlightToc();
+}
+function highlightToc(){
+  const v=scopeVal();
+  document.querySelectorAll("#toc .sec").forEach(b=>{ const s=P&&P.sections[b.dataset.sec]; b.classList.toggle("on", s ? s.title===v : (b.dataset.sec===""&&(v===""||v==="整篇"))); });
+}
+
+function renderMeta(){
+  if(!P){ $("#paperMeta").innerHTML=`<div class="banner info">先開啟一篇 PDF。開啟後，選章節或句子，再點下面的問題，複製到你平常用的 AI 工具（記得也上傳同一份 PDF）。AI 回答後，把回答貼回來存成筆記。</div>`; $("#fileLabel").textContent="尚未開啟文獻"; return; }
+  $("#fileLabel").textContent=`${P.fileName}${P.pageCount?`（${P.pageCount} 頁）`:""}`;
+  $("#paperMeta").innerHTML=`<div class="card" style="padding:8px 12px"><b>${esc(P.title||P.fileName)}</b><div class="note">${esc([P.authors,P.year].filter(Boolean).join("．")||"作者、年份未設定（可到設定修改）")}　｜　已存 ${P.notes.length} 則筆記${pdfDoc?"":"　｜　<span style='color:var(--warn)'>尚未開啟這份 PDF</span>"}</div></div>`;
+  $("#metaEdit").innerHTML=`<div class="row field"><div style="flex:2"><label class="note">標題</label><input type="text" data-meta="title" value="${esc(P.title)}"></div></div>
+    <div class="row field"><div style="flex:2"><label class="note">作者</label><input type="text" data-meta="authors" value="${esc(P.authors)}"></div><div style="flex:1"><label class="note">年份</label><input type="text" data-meta="year" value="${esc(P.year)}"></div></div>
+    <div class="note">檔名是「作者（年份）標題.pdf」格式時，會自動帶入。</div>`;
+}
+
+function renderNotes(){
+  $("#noteCount").textContent=P&&P.notes.length?`(${P.notes.length})`:"";
+  const area=$("#notesArea");
+  if(!P||!P.notes.length){ area.innerHTML=`<div class="empty">還沒有筆記。到「提問」複製問題、貼回 AI 的回答後，按「存成筆記」。</div>`; return; }
+  area.innerHTML=NOTE_SECTIONS.map(sec=>{
+    const items=P.notes.filter(n=>(n.section||"其他")===sec); if(!items.length) return "";
+    return `<div class="nsec"><h3>${esc(sec)}</h3>${items.map(n=>`<div class="card nitem">
+      <div class="row" style="justify-content:space-between"><span class="q" title="${esc(n.q)}">${esc(noteHead(n))}</span>
+        <span class="row"><select data-move="${n.id}" style="width:auto;padding:1px 4px;font-size:12px">${NOTE_SECTIONS.map(s=>`<option ${s===sec?"selected":""}>${s}</option>`).join("")}</select>
+        <button class="small" data-up="${n.id}" title="上移">↑</button><button class="small" data-delnote="${n.id}">刪除</button></span></div>
+      <div class="meta">${n.scope?`範圍：${esc(n.scope)}　`:""}${new Date(n.time).toLocaleString()}</div>
+      <textarea data-edit="${n.id}" rows="${Math.min(18,Math.max(4,String(n.answer).split("\n").length+1))}">${esc(n.answer)}</textarea></div>`).join("")}</div>`;
+  }).join("");
+}
+
+function renderCompare(){
+  const list=index();
+  $("#cmpPapers").innerHTML=list.length?list.map(x=>`<label class="row card" style="padding:6px 10px;margin:4px 0;gap:6px;cursor:pointer"><input type="checkbox" data-cmp="${esc(x.key)}" ${CMP.selected.includes(x.key)?"checked":""}> <span><b>${esc(x.title||x.fileName)}</b> <span class="note">${esc([x.authors,x.year].filter(Boolean).join("，"))}　${x.notes} 則筆記</span></span></label>`).join(""):`<div class="note">還沒有文獻。先在左邊開啟 PDF。</div>`;
+  $("#cmpLib").innerHTML=`<div class="qs" style="display:flex;flex-wrap:wrap;gap:5px">${CMP_LIB.map(q=>`<button class="qbtn" data-cmpq="${q.id}">${esc(q.label)}</button>`).join("")}</div>`;
+  $("#cmpTitle").value=CMP.title||"";
+  $("#cmpNotes").innerHTML=CMP.notes.length?CMP.notes.map(n=>`<div class="card nitem"><div class="row" style="justify-content:space-between"><span class="q">${esc(n.q)}</span><button class="small" data-delcmp="${n.id}">刪除</button></div>
+    <div class="meta">${esc(n.papers.map(k=>{const x=index().find(i=>i.key===k);return x?(x.title||x.fileName):"（已刪除）";}).join("、"))}　${new Date(n.time).toLocaleString()}</div>
+    <textarea data-cmpedit="${n.id}" rows="${Math.min(18,Math.max(4,String(n.answer).split("\n").length+1))}">${esc(n.answer)}</textarea></div>`).join(""):`<div class="note">還沒有比較筆記。</div>`;
+  updateCmpPreview();
+}
+function cmpPrompt(){
+  const sel=CMP.selected.map(k=>index().find(x=>x.key===k)).filter(Boolean);
+  const parts=[];
+  if(sel.length) parts.push("文獻：\n"+sel.map((x,i)=>`${i+1}. ${x.title||x.fileName}${x.authors||x.year?`（${[x.authors,x.year].filter(Boolean).join("，")}）`:""}`).join("\n"));
+  parts.push(($("#cmpText").value.trim()||"（請選擇或輸入比較問題）").replace(/\{context\}/g, SET.context.trim()||"【請到設定填寫研究情境】"));
+  if($("#cmpWithNotes").checked){
+    sel.forEach(x=>{ const p=getPaper(x.key); if(!p) return;
+      const picked=p.notes.filter(n=>["IMRD","主要理論","研究方法"].includes(n.section));
+      if(picked.length) parts.push(`\n【我整理的筆記：${x.title||x.fileName}】\n`+picked.map(n=>`◆ ${n.q}\n${String(n.answer).slice(0,2500)}`).join("\n\n"));
+    });
+  }
+  parts.push("\n"+SET.rules.trim()+"\n- 比較時請標明每一點出自哪一篇。");
+  return parts.join("\n");
+}
+function updateCmpPreview(){ $("#cmpPreview").textContent=cmpPrompt(); }
+
+function renderSettings(){
+  $("#myContext").value=SET.context; $("#rulesText").value=SET.rules;
+  $("#customList").innerHTML=SET.custom.length?`<table class="t"><tr><th>分類</th><th>名稱</th><th>問題</th><th></th></tr>${SET.custom.map(c=>`<tr><td>${esc(c.cat)}</td><td>${esc(c.label)}</td><td style="white-space:pre-wrap">${esc(c.q)}</td><td><button class="small" data-delq="${esc(c.id)}">刪除</button></td></tr>`).join("")}</table>`:`<div class="note">還沒有自訂問題。在「提問」寫好問題後，按「加入我的題庫」。</div>`;
+  const list=index();
+  $("#paperList").innerHTML=list.length?`<table class="t"><tr><th>文獻</th><th>筆記</th><th>最後更新</th><th></th></tr>${list.map(x=>`<tr><td>${esc(x.title||x.fileName)}<div class="note">${esc(x.fileName)}</div></td><td>${x.notes}</td><td>${new Date(x.updated).toLocaleString()}</td><td style="white-space:nowrap"><button class="small" data-view="${esc(x.key)}">看筆記</button> <button class="small" data-forget="${esc(x.key)}">刪除</button></td></tr>`).join("")}</table>`:`<div class="note">還沒有。</div>`;
+}
+function renderAll(){ renderMeta(); renderToc(); renderNotes(); renderCompare(); renderSettings(); updatePreview(); }
+
+
+/* ================= 中文翻譯 ================= */
+let TR=null, transBusy=false, transStop=false, transOnlyZh=false, transOpen=false, transWin=null;
+const isCJKText = t => (t.match(new RegExp(`[${CJK}]`,"g"))||[]).length > t.length*0.3;
+function paragraphs(raw){
+  const lines=raw.split("\n").map(l=>l.replace(/\s+/g," ").trim()).filter(Boolean);
+  if(!lines.length) return [];
+  const lens=lines.map(l=>l.length).sort((a,b)=>a-b), med=lens[Math.floor(lens.length/2)]||60;
+  const out=[]; let cur="";
+  const flush=()=>{ if(cur.trim()) out.push({text:cur.trim()}); cur=""; };
+  for(const l of lines){
+    if(headingOf(l)){ flush(); out.push({text:l, head:true}); continue; }
+    if(!cur) cur=l;
+    else if(/[A-Za-z]-$/.test(cur) && /^[a-z]/.test(l)) cur=cur.slice(0,-1)+l;
+    else if(new RegExp(`[${CJK}]$`).test(cur) && new RegExp(`^[${CJK}]`).test(l)) cur+=l;
+    else cur+=" "+l;
+    if(/[.?!:。？！：]["”)]?$/.test(l) && l.length < med*0.75) flush();
+  }
+  flush();
+  const res=[];
+  out.forEach(p=>{ if(p.text.length<=1800){ res.push(p); return; }
+    const sents=p.text.match(/[^.?!。？！]+[.?!。？！]+["”)]?\s*|[^.?!。？！]+$/g)||[p.text]; let buf="";
+    sents.forEach(se=>{ if((buf+se).length>1500 && buf){ res.push({text:buf.trim()}); buf=""; } buf+=se; }); if(buf.trim()) res.push({text:buf.trim()}); });
+  return res;
+}
+function pageParas(n){ const t=pageTexts[n-1]; return t?paragraphs(t.raw):[]; }
+function hasBuiltin(){ return "Translator" in self; }
+async function getTranslator(){
+  if(!hasBuiltin()) return null;
+  if(TR) return TR;
+  const opts={sourceLanguage:"en", targetLanguage:"zh-Hant"};
+  let a="unavailable"; try{ a=await Translator.availability(opts); }catch(e){}
+  if(a==="unavailable") return null;
+  setTransStatus(a==="available"?"準備翻譯…":"第一次使用，正在下載翻譯模型（只需一次）…");
+  TR=await Translator.create({...opts, monitor(m){ m.addEventListener("downloadprogress",e=>setTransStatus(`下載翻譯模型 ${Math.round((e.loaded||0)*100)}%`)); }});
+  return TR;
+}
+let transMsg=""; function setTransStatus(t){ transMsg=t; const h=transHost(false); const el=h&&h.querySelector("#transStatus"); if(el) el.textContent=t; }
+function transOf(n){ return P&&P.trans&&P.trans[n]; }
+
+async function translatePages(pages){
+  if(transBusy) return; transBusy=true; transStop=false;
+  try{
+    const tr=await getTranslator();
+    if(!tr){ setTransStatus("這台電腦的 Chrome 目前無法使用內建翻譯（可能版本太舊、硬體不支援或功能未開放），請改用「用 AI 工具翻譯本頁」。"); transBusy=false; renderTrans(true); return; }
+    P.trans=P.trans||{};
+    for(const n of pages){
+      if(transStop) break;
+      const paras=pageParas(n); if(!paras.length){ P.trans[n]={engine:"none", items:[]}; continue; }
+      const items=[]; P.trans[n]={engine:"chrome", items};
+      for(let i=0;i<paras.length;i++){
+        if(transStop) break;
+        const p=paras[i];
+        setTransStatus(`翻譯中：第 ${n} 頁（${i+1}/${paras.length}）${pages.length>1?`　整篇進度 ${pages.indexOf(n)+1}/${pages.length}`:""}`);
+        let zh=p.text;
+        if(!isCJKText(p.text) && /[A-Za-z]{2}/.test(p.text)){ try{ zh=await tr.translate(p.text); }catch(e){ zh="（這段翻譯失敗）"; } }
+        items.push({src:p.text, zh, head:!!p.head});
+        if(n===curPage && transOpen) renderTrans();
+      }
+      saveSoon();
+    }
+    setTransStatus(transStop?"已停止":"翻譯完成。這是瀏覽器內建的一般翻譯，學術名詞可能不精準，重要段落請對照原文。");
+  }catch(e){ setTransStatus("翻譯失敗："+e.message); }
+  transBusy=false; savePaper(); if(transOpen) renderTrans();
+}
+
+function transPrompt(n){
+  const paras=pageParas(n);
+  return `請把以下論文第 ${n} 頁的內容翻譯成臺灣繁體中文：
+- 使用學術用語，專有名詞第一次出現時寫成「中文（English）」。
+- 逐段翻譯，不要摘要、刪減或加入解釋。
+- 保留每段開頭的編號 [1]、[2]…，一段對一段。
+- 統計符號與數字（如 M、SD、p、β）照原文保留。
+
+${paras.map((p,i)=>`[${i+1}] ${p.text}`).join("\n\n")}`;
+}
+function importAiTrans(n, txt){
+  const paras=pageParas(n); const map={};
+  const re=/\[(\d+)\]\s*([\s\S]*?)(?=\n\s*\[\d+\]|$)/g; let m;
+  while((m=re.exec(txt))) map[+m[1]]=m[2].trim();
+  P.trans=P.trans||{};
+  if(Object.keys(map).length){ P.trans[n]={engine:"ai", items:paras.map((p,i)=>({src:p.text, zh:map[i+1]||"（AI 回覆中沒有這一段）", head:!!p.head}))}; }
+  else P.trans[n]={engine:"ai", items:[{src:paras.map(p=>p.text).join("\n\n"), zh:txt.trim()}]};
+  savePaper(); renderTrans(); toast(`已存入第 ${n} 頁譯文`);
+}
+
+function tabRoot(create){
+  if(transWin && !transWin.closed) return transWin.document.getElementById("root");
+  if(!create) return null;
+  transWin=window.open("","litTrans","width=960,height=900");
+  if(!transWin) return null;
+  const d=transWin.document; d.open();
+  d.write(`<!DOCTYPE html><html lang="zh-Hant"><head><meta charset="UTF-8"><title>中文翻譯</title><style>${document.querySelector("style").textContent} html,body{height:auto} body{padding:12px 18px;overflow:auto}</style></head><body><div id="root"></div></body></html>`);
+  d.close();
+  d.addEventListener("mousedown",captureSel,true);
+  d.addEventListener("click",e=>{ const b=e.target.closest("button"); if(b) handleTransBtn(b, d.getElementById("root")); });
+  d.addEventListener("change",e=>handleTransChange(e.target));
+  transWin.addEventListener("pagehide",()=>{ if(UI.transPos==="tab"){ transOpen=false; } });
+  return d.getElementById("root");
+}
+function transHost(create=true){
+  if(UI.transPos==="right") return $("#transSide");
+  if(UI.transPos==="tab") return tabRoot(create);
+  return $("#sidebox");
+}
+function placeTrans(){
+  const pos=UI.transPos;
+  if(pos!=="right"){ $("#transSide").style.display="none"; $("#vsplit").style.display="none"; }
+  if(pos!=="bottom" && $("#sidebox").dataset.mode==="trans") hideSide();
+  if(pos!=="tab" && transWin && !transWin.closed){ transWin.close(); transWin=null; }
+  if(pos==="bottom") showSide("trans");
+  if(pos==="right"){ $("#transSide").style.display="block"; $("#vsplit").style.display="block"; }
+}
+function closeTrans(){
+  transOpen=false;
+  if(UI.transPos==="bottom") hideSide();
+  if(UI.transPos==="right"){ $("#transSide").style.display="none"; $("#vsplit").style.display="none"; }
+  if(UI.transPos==="tab" && transWin && !transWin.closed){ transWin.close(); transWin=null; }
+  if(zoom===null) renderPage();
+}
+function renderTrans(noBuiltin){
+  transOpen=true;
+  const wasHidden = UI.transPos==="right" && $("#transSide").style.display!=="block";
+  placeTrans();
+  let box=transHost(true);
+  if(!box){ toast("瀏覽器擋住了新分頁，請允許這個網站開啟彈出視窗；先改在下方顯示"); UI.transPos="bottom"; saveUI(); placeTrans(); box=transHost(true); }
+  if(wasHidden && zoom===null) renderPage();
+  const posSel=`<select data-transpos style="width:auto;padding:1px 4px;font-size:12.5px" title="翻譯顯示的位置"><option value="bottom" ${UI.transPos==="bottom"?"selected":""}>顯示在下方</option><option value="right" ${UI.transPos==="right"?"selected":""}>顯示在右側</option><option value="tab" ${UI.transPos==="tab"?"selected":""}>在新分頁開啟</option></select>`;
+  const nav = UI.transPos==="tab" ? `<button class="small" data-tr="prev">◀</button><button class="small" data-tr="next">▶</button>` : "";
+  if(!pdfDoc){ box.innerHTML=`<div class="row" style="justify-content:space-between"><b>中文翻譯</b><span class="row">${posSel}<button class="small" data-tr="close">關閉</button></span></div><div class="note">請先開啟 PDF。</div>`; return; }
+  if(UI.transPos==="tab") transWin.document.title=`中文翻譯 第 ${curPage} 頁｜${P.title||P.fileName}`;
+  const t=transOf(curPage), paras=pageParas(curPage);
+  const builtin=hasBuiltin();
+  const engineName={chrome:"瀏覽器內建翻譯", ai:"AI 工具翻譯", none:""};
+  const keepAi = box.querySelector("#aiTransBox") && box.querySelector("#aiTransBox").style.display!=="none";
+  const keepAiText = box.querySelector("#aiTransIn") ? box.querySelector("#aiTransIn").value : "";
+  let h=`<div class="row" style="justify-content:space-between;margin-bottom:6px;position:sticky;top:-8px;background:var(--panel);padding:4px 0;z-index:1"><b>${nav} 第 ${curPage} 頁　中文翻譯${t&&t.engine&&engineName[t.engine]?`<span class="note">（${engineName[t.engine]}）</span>`:""}</b>
+    <span class="row">
+      ${builtin?`<button class="small primary" data-tr="page">翻譯本頁</button><button class="small" data-tr="all">翻譯整篇</button>${transBusy?`<button class="small" data-tr="stop">停止</button>`:""}`:""}
+      <button class="small" data-tr="asksel" title="先在下方原文或譯文反白一段文字">用反白內容提問</button>
+      <button class="small" data-tr="ai">用 AI 工具翻譯本頁</button>
+      <label class="row note" style="gap:3px"><input type="checkbox" data-onlyzh ${transOnlyZh?"checked":""}> 只看中文</label>
+      ${posSel}
+      <button class="small" data-tr="close">關閉</button></span></div>
+    <div class="note" id="transStatus">${esc(transMsg)}</div>`;
+  if(!builtin||noBuiltin) h+=`<div class="banner warn">這個瀏覽器沒有內建翻譯（需要電腦版 Chrome 138 以上）。可以按「用 AI 工具翻譯本頁」：複製提示詞給 ChatGPT、Gemini 等，再把譯文貼回來。</div>`;
+  if(!paras.length) h+=`<div class="note">這一頁沒有可擷取的文字（可能是掃描檔）。</div>`;
+  h+=`<div id="aiTransBox" style="display:${keepAi?"block":"none"}" class="card"><div class="note">① 複製提示詞貼到 AI 工具　② 把 AI 的譯文整段貼在下面　③ 按「存入譯文」</div>
+      <div class="row" style="margin:4px 0"><button class="small" data-tr="copyprompt">複製翻譯提示詞</button></div>
+      <textarea id="aiTransIn" rows="5" placeholder="貼上 AI 的譯文（保留 [1]、[2] 編號）">${esc(keepAiText)}</textarea>
+      <div class="row" style="margin-top:4px"><span style="flex:1"></span><button class="small primary" data-tr="saveai">存入譯文</button></div></div>`;
+  const items = t&&t.items&&t.items.length ? t.items : paras.map(p=>({src:p.text, zh:null, head:!!p.head}));
+  const narrow = UI.transPos==="right" && $("#transSide").clientWidth<520;
+  h+=`<div class="tgrid ${transOnlyZh?"only-zh":""}" ${narrow&&!transOnlyZh?'style="grid-template-columns:1fr"':""}>${items.map((it,i)=>`<div class="src ${it.head?"head":""}">${esc(it.src)}</div><div class="zh ${it.head?"head":""} ${it.zh==null?"pending":""}" ${narrow&&!transOnlyZh?'style="margin-bottom:10px"':""}>${it.zh==null?"（尚未翻譯）":esc(it.zh)}${it.zh!=null&&!it.head?` <button class="ghost small" data-askpara="${i}" title="先反白這段的一部分再按，就只提問反白的內容；沒有反白就帶入整段原文">提問</button>`:""}</div>`).join("")}</div>`;
+  box.innerHTML=h;
+}
+function captureSel(e){
+  const b=e.target.closest&&e.target.closest("button[data-askpara],button[data-tr=asksel]"); if(!b) return;
+  const doc=b.ownerDocument, sel=doc.getSelection(); b._sel=""; b._selZh=false;
+  if(!sel||sel.isCollapsed) return;
+  const node=sel.anchorNode&&(sel.anchorNode.nodeType===1?sel.anchorNode:sel.anchorNode.parentElement);
+  const cell=node&&node.closest(".tgrid .src,.tgrid .zh"); if(!cell) return;
+  const t=String(sel).replace(/\s+/g," ").replace(/\s*提問\s*$/,"").trim();
+  if(t){ b._sel=t; b._selZh=cell.classList.contains("zh"); }
+}
+function handleTransBtn(b, host){
+  host = host || transHost(false);
+  if(b.dataset.askpara!==undefined || b.dataset.tr==="asksel"){
+    const sel = b._sel || "";
+    let text="", msg="";
+    if(sel){ text=sel; msg = b._selZh ? "已把反白的譯文帶到提問（建議反白英文原文，AI 比較好對照原文）" : "已把反白的內容帶到提問"; }
+    else if(b.dataset.askpara!==undefined){ const t=transOf(curPage); const it=t&&t.items[+b.dataset.askpara]; if(it){ text=it.src; msg="已把整段原文帶到提問（先反白一部分，可以只問那一句）"; } }
+    else { toast("請先在原文或譯文中反白要提問的文字"); return; }
+    if(!text) return;
+    $("#snippet").value=text; $("#snipZh").textContent=""; $("#snippet").dispatchEvent(new Event("input"));
+    if(!UI.right){ UI.right=true; saveUI(); applyLayout(); }
+    switchTab("ask"); toast(msg);
+    if(UI.transPos==="tab"){ try{ window.focus(); }catch(e){} }
+    return;
+  }
+  const a=b.dataset.tr; if(!a) return;
+  const doc = host ? host.ownerDocument : document;
+  if(a==="page") translatePages([curPage]);
+  if(a==="all"){ const todo=[]; for(let n=1;n<=pdfDoc.numPages;n++) if(!transOf(n)||transOf(n).engine==="none") todo.push(n); if(!todo.length){ toast("整篇都翻譯過了"); } else translatePages(todo); }
+  if(a==="stop"){ transStop=true; }
+  if(a==="close") closeTrans();
+  if(a==="prev") gotoPage(curPage-1);
+  if(a==="next") gotoPage(curPage+1);
+  if(a==="ai"){ const bx=host.querySelector("#aiTransBox"); bx.style.display=bx.style.display==="none"?"block":"none"; }
+  if(a==="copyprompt") copyText(transPrompt(curPage), doc);
+  if(a==="saveai"){ const v=host.querySelector("#aiTransIn").value.trim(); if(!v){ toast("請先貼上譯文"); } else { host.querySelector("#aiTransIn").value=""; importAiTrans(curPage,v); } }
+}
+function handleTransChange(t){
+  if(t.dataset.onlyzh!==undefined){ transOnlyZh=t.checked; renderTrans(); }
+  if(t.dataset.transpos!==undefined){ const old=UI.transPos; UI.transPos=t.value; saveUI();
+    if(old==="tab" && transWin && !transWin.closed){ transWin.close(); transWin=null; }
+    if(old==="bottom" && $("#sidebox").dataset.mode==="trans") hideSide();
+    if(old==="right"){ $("#transSide").style.display="none"; $("#vsplit").style.display="none"; }
+    renderTrans(); if(zoom===null) renderPage(); }
+}
+function transMarkdown(p){
+  const pages=Object.keys(p.trans||{}).map(Number).sort((a,b)=>a-b).filter(n=>p.trans[n].items&&p.trans[n].items.length);
+  let m=`---\ntitle: ${yamlStr("譯文＿"+(p.title||p.fileName))}\ntype: 文獻譯文\nsource: ${yamlStr(p.fileName?`[[${p.fileName}]]`:"")}\ntags:\n  - 文獻譯文\ncreated: ${today()}\n---\n\n# 譯文＿${p.title||p.fileName}\n\n`;
+  if(p.fileName) m+=`> 原文：[[${p.fileName}]]　筆記：[[${noteFileName(p).replace(/\.md$/,"")}]]\n`;
+  m+=`> 機器或 AI 翻譯，學術名詞與數字請以原文為準。頁碼為 PDF 檔案頁序。\n\n`;
+  const total=p.pageCount||0, missing=[]; for(let n=1;n<=total;n++) if(!pages.includes(n)) missing.push(n);
+  if(missing.length) m+=`> 尚未翻譯的頁：${missing.join("、")}\n\n`;
+  pages.forEach(n=>{ m+=`## 第 ${n} 頁\n\n`;
+    p.trans[n].items.forEach(it=>{ if(it.head){ m+=`### ${it.zh}（${it.src}）\n\n`; return; }
+      m+=`${it.zh}\n\n> [!quote]- 原文\n> ${String(it.src).replace(/\n/g,"\n> ")}\n\n`; }); });
+  return m;
+}
+
+/* ================= Obsidian 匯出 ================= */
+function yamlStr(s){ return JSON.stringify(String(s||"")); }
+function paperMarkdown(p){
+  const link=p.fileName?`[[${p.fileName}]]`:"";
+  let m=`---\ntitle: ${yamlStr(p.title||p.fileName)}\nauthors: ${yamlStr(p.authors)}\nyear: ${yamlStr(p.year)}\ntype: 文獻筆記\nsource: ${yamlStr(link)}\ntags:\n  - 文獻筆記\ncreated: ${(p.created||"").slice(0,10)}\nupdated: ${today()}\n---\n\n`;
+  m+=`# ${p.title||p.fileName}\n\n`;
+  if(link) m+=`> 原文：${link}\n`;
+  m+=`> 本筆記的回答由 AI 產生，已要求區分「原文記載」與「AI 推論」。寫進報告或論文前，請回原文確認。\n\n`;
+  NOTE_SECTIONS.forEach(sec=>{
+    const items=p.notes.filter(n=>(n.section||"其他")===sec); if(!items.length) return;
+    m+=`## ${sec}\n\n`;
+    items.forEach(n=>{ m+=`### ${noteHead(n)}\n\n> 問：${n.q.replace(/\n+/g," ")}\n\n${String(n.answer).trim()}\n\n`; });
+  });
+  return m;
+}
+function noteHead(n){ const l=(n.label||n.q||"").replace(/\n/g," ").slice(0,60); return n.scope?`${n.scope}｜${l}`:l; }
+function noteFileName(p){ return "筆記＿"+safeName(p.fileName||p.title)+".md"; }
+function cmpMarkdown(){
+  const keys=[...new Set(CMP.notes.flatMap(n=>n.papers))];
+  const ps=keys.map(k=>index().find(x=>x.key===k)).filter(Boolean);
+  const title=CMP.title||"文獻比較";
+  let m=`---\ntitle: ${yamlStr(title)}\ntype: 文獻比較\npapers:\n${ps.map(x=>`  - ${yamlStr("[["+(x.fileName||x.title)+"]]")}`).join("\n")}\ntags:\n  - 文獻比較\ncreated: ${today()}\n---\n\n# ${title}\n\n## 比較的文獻\n\n${ps.map(x=>`- [[${x.fileName||x.title}]]　（筆記：[[${noteFileName(x).replace(/\.md$/,"")}]]）`).join("\n")}\n\n> 回答由 AI 產生，寫進報告或論文前請回原文確認。\n\n`;
+  CMP.notes.forEach(n=>{ m+=`## ${n.q.replace(/\n/g," ").slice(0,120)}\n\n${String(n.answer).trim()}\n\n`; });
+  return m;
+}
+
+/* ================= 事件 ================= */
+function switchTab(n){ document.querySelectorAll("#tabs button").forEach(b=>b.classList.toggle("on",b.dataset.tab===n)); document.querySelectorAll(".tabpane").forEach(p=>p.classList.toggle("on",p.id==="tab-"+n)); }
+
+document.addEventListener("DOMContentLoaded",()=>{
+  renderQLib(); renderTarget(); renderAll(); applyLayout();
+  document.addEventListener("mousedown",captureSel,true);
+  $("#tocToggle").onclick=()=>{ UI.toc=!UI.toc; saveUI(); applyLayout(); };
+  $("#rightToggle").onclick=()=>{ UI.right=!UI.right; saveUI(); applyLayout(); };
+  dragSplit($("#hsplit"), ev=>{ const r=$("#left").getBoundingClientRect(); UI.sideH=Math.round(Math.max(80, Math.min(r.height-160, r.bottom-ev.clientY))); $("#sidebox").style.height=UI.sideH+"px"; });
+  dragSplit($("#vsplit"), ev=>{ const r=$("#pdfrow").getBoundingClientRect(); UI.transW=Math.round(Math.max(200, Math.min(r.width-200, r.right-ev.clientX))); $("#transSide").style.width=UI.transW+"px"; });
+  window.addEventListener("beforeunload",()=>{ if(transWin && !transWin.closed) transWin.close(); });
+
+  $("#openBtn").onclick=()=>$("#fileInput").click();
+  $("#fileInput").onchange=e=>{ const f=e.target.files[0]; if(f) openPdf(f); e.target.value=""; };
+  const v=$("#viewer");
+  v.addEventListener("dragover",e=>{e.preventDefault();$("#drop").classList.add("hover");});
+  v.addEventListener("dragleave",()=>$("#drop").classList.remove("hover"));
+  v.addEventListener("drop",e=>{e.preventDefault();$("#drop").classList.remove("hover");const f=[...e.dataTransfer.files].find(f=>/\.pdf$/i.test(f.name)||f.type==="application/pdf"); if(f) openPdf(f); else toast("請拖入 PDF 檔");});
+  $("#prevBtn").onclick=()=>gotoPage(curPage-1); $("#nextBtn").onclick=()=>gotoPage(curPage+1);
+  $("#pageInput").onchange=e=>gotoPage(+e.target.value||1);
+  $("#zoomIn").onclick=()=>{zoom=(zoom??1)*1.15;renderPage();}; $("#zoomOut").onclick=()=>{zoom=(zoom??1)/1.15;renderPage();}; $("#zoomFit").onclick=()=>{zoom=null;renderPage();};
+  window.addEventListener("resize",()=>{ clearTimeout(window._rz); window._rz=setTimeout(applyLayout,150); });
+  document.addEventListener("keydown",e=>{ if(e.target.closest("input,textarea,select")) return; if(e.key==="ArrowRight"||e.key==="PageDown") gotoPage(curPage+1); if(e.key==="ArrowLeft"||e.key==="PageUp") gotoPage(curPage-1); });
+  $("#searchBox").addEventListener("keydown",e=>{ if(e.key==="Enter"&&e.target.value.trim()) showSearch(e.target.value.trim()); });
+  $("#pageTextBtn").onclick=showPageText;
+  $("#transBtn").onclick=()=>{
+    if(UI.transPos==="tab" && transWin && !transWin.closed){ try{ window.open("","litTrans"); transWin.focus(); }catch(e){} }
+    renderTrans();
+    if(UI.transPos==="tab" && transWin && !transWin.closed){ try{ transWin.focus(); }catch(e){} }
+  };
+  $("#dlTrans").onclick=()=>{ if(!P||!P.trans||!Object.keys(P.trans).length){ toast("還沒有譯文。請按 PDF 上方的「中文翻譯」"); return; } download("譯文＿"+safeName(P.fileName||P.title)+".md", transMarkdown(P)); };
+  $("#snipClear").onclick=()=>{ $("#snippet").value=""; $("#snipZh").textContent=""; $("#snippet").dispatchEvent(new Event("input")); $("#snippet").focus(); };
+  $("#snipTrans").onclick=async()=>{ const t=$("#snippet").value.trim(); if(!t){ toast("請先貼上句子"); return; }
+    const tr=await getTranslator().catch(()=>null); if(!tr){ toast("這個瀏覽器沒有內建翻譯（需要電腦版 Chrome 138 以上）"); return; }
+    $("#snipZh").textContent="翻譯中…"; try{ $("#snipZh").textContent="中譯："+await tr.translate(t); }catch(e){ $("#snipZh").textContent="翻譯失敗"; } };
+
+  document.querySelectorAll("#tabs button").forEach(b=>b.onclick=()=>{ switchTab(b.dataset.tab); if(b.dataset.tab==="compare") renderCompare(); if(b.dataset.tab==="settings") renderSettings(); });
+
+  // 章節
+  $("#addSecBtn").onclick=()=>{ const t=$("#newSec").value.trim(); if(!t||!P) return; P.sections.push({title:t,page:pdfDoc?curPage:null,level:1,manual:true}); $("#newSec").value=""; savePaper(); renderToc(); toast(`已新增，頁碼設為目前的第 ${curPage} 頁`); };
+  $("#scope").addEventListener("input",()=>{ highlightToc(); if(activeQ&&activeQ.need==="section") $("#qText").value=fillQ(activeQ); updatePreview(); });
+  $("#scope").addEventListener("change",()=>{ const s=P&&P.sections.find(x=>x.title===scopeVal()); if(s&&s.page) gotoPage(s.page); });
+  $("#snippet").addEventListener("input",()=>{ if(activeQ&&/snippet|scopeOrSnippet/.test(activeQ.q)) $("#qText").value=fillQ(activeQ); updatePreview(); });
+  $("#useSel").onclick=()=>{ const s=String(window.getSelection()||"").replace(/\s+/g," ").trim(); if(!s){ toast("請先在「本頁文字」裡選取一段文字"); return; } $("#snippet").value=s; $("#snippet").dispatchEvent(new Event("input")); toast("已帶入"); };
+
+  // 提問
+  $("#qText").addEventListener("input",updatePreview);
+  $("#withRules").onchange=updatePreview; $("#withMeta").onchange=updatePreview;
+  $("#copyQ").onclick=()=>{ if(!$("#qText").value.trim()){ toast("請先選一個問題或輸入問題"); return; } copyText(fullPrompt()); };
+  $("#saveNote").onclick=()=>{
+    if(!P){ toast("請先開啟 PDF"); return; }
+    const ans=$("#answer").value.trim(); if(!ans){ toast("請先貼上 AI 的回答"); return; }
+    const sec=scopeVal();
+    const qt=$("#qText").value.trim();
+    const label=(activeQ && qt===String(activeQ.filled||"").trim()) ? activeQ.label : qt.replace(/\s+/g," ").slice(0,40);
+    P.notes.push({id:uid(), section:$("#target").value, label, q:qt||"（未記錄問題）", scope:(sec&&sec!=="整篇")?sec:"", answer:ans, time:new Date().toISOString()});
+    $("#answer").value=""; savePaper(); renderMeta(); renderNotes(); toast(`已存到「${$("#target").value}」`);
+  };
+  $("#saveToLib").onclick=()=>{
+    let q=$("#qText").value.trim(); if(!q){ toast("請先寫好問題"); return; }
+    const sec=scopeVal(), snip=$("#snippet").value.trim();
+    if(sec&&sec!=="整篇"&&q.includes(sec)) q=q.split(sec).join("{section}");
+    if(snip&&q.includes(snip)) q=q.split(snip).join("{snippet}");
+    const label=prompt("這個問題的按鈕名稱（簡短）：", q.replace(/\{\w+\}/g,"").replace(/\s+/g," ").slice(0,14)); if(!label) return;
+    const cats=QLIB.map(g=>g.cat); const ci=prompt("放在哪一類？輸入數字：\n"+cats.map((c,i)=>`${i+1}. ${c}`).join("\n")+`\n${cats.length+1}. 我的問題`, "3");
+    const cat=cats[(+ci||0)-1]||"我的問題";
+    SET.custom.push({id:"u"+uid(), cat, label, q, note:$("#target").value, need:q.includes("{section}")?"section":q.includes("{snippet}")?"snippet":q.includes("{context}")?"context":undefined, custom:true});
+    saveSet(); renderQLib(); renderSettings(); toast("已加入題庫（章節和句子已換成可替換的欄位）");
+  };
+
+  // 委派事件
+  document.body.addEventListener("click",e=>{
+    const b=e.target.closest("button,.hit"); if(!b) return;
+    if(b.dataset.close!==undefined){ hideSide(); }
+    if(b.classList.contains("hit")) gotoPage(+b.dataset.page);
+    if(b.dataset.q) pickQ(b.dataset.q);
+    if(b.dataset.tr || b.dataset.askpara!==undefined) handleTransBtn(b, transHost(false));
+    if(b.dataset.sec!==undefined){ const s=P.sections[b.dataset.sec]; $("#scope").value=s?s.title:""; if(s&&s.page) gotoPage(s.page); highlightToc(); if(activeQ&&activeQ.need==="section") $("#qText").value=fillQ(activeQ); updatePreview(); switchTab("ask"); }
+    if(b.dataset.delnote){ if(confirm("刪除這則筆記？")){ P.notes=P.notes.filter(n=>n.id!==b.dataset.delnote); savePaper(); renderNotes(); renderMeta(); } }
+    if(b.dataset.up){ const i=P.notes.findIndex(n=>n.id===b.dataset.up); const sec=P.notes[i].section; for(let j=i-1;j>=0;j--){ if(P.notes[j].section===sec){ [P.notes[i],P.notes[j]]=[P.notes[j],P.notes[i]]; break; } } savePaper(); renderNotes(); }
+    if(b.dataset.cmpq){ const q=CMP_LIB.find(x=>x.id===b.dataset.cmpq); $("#cmpText").value=q.q; document.querySelectorAll("[data-cmpq]").forEach(x=>x.classList.toggle("on",x===b)); updateCmpPreview(); }
+    if(b.dataset.delcmp){ if(confirm("刪除這則比較筆記？")){ CMP.notes=CMP.notes.filter(n=>n.id!==b.dataset.delcmp); saveCmp(); renderCompare(); } }
+    if(b.dataset.delq){ SET.custom=SET.custom.filter(c=>c.id!==b.dataset.delq); saveSet(); renderQLib(); renderSettings(); }
+    if(b.dataset.view){ const p=getPaper(b.dataset.view); if(p){ if(!P||P.key!==p.key){ P=p; pdfDoc=null; pageTexts=[]; $("#canvas").hidden=true; $("#drop").hidden=false; } renderAll(); switchTab("notes"); toast("要看原文，請再開啟這份 PDF"); } }
+    if(b.dataset.forget){ if(confirm("刪除這份文獻在這台電腦上的所有筆記？（已下載的筆記不受影響）")){ localStorage.removeItem("lq:paper:"+b.dataset.forget); saveJSON("lq:index",{list:index().filter(x=>x.key!==b.dataset.forget)}); CMP.selected=CMP.selected.filter(k=>k!==b.dataset.forget); saveCmp(); if(P&&P.key===b.dataset.forget){ P=null; pdfDoc=null; $("#canvas").hidden=true; $("#drop").hidden=false; } renderAll(); } }
+  });
+  document.body.addEventListener("input",e=>{
+    const t=e.target;
+    if(t.dataset.edit){ const n=P.notes.find(x=>x.id===t.dataset.edit); if(n){ n.answer=t.value; saveSoon(); } }
+    if(t.dataset.cmpedit){ const n=CMP.notes.find(x=>x.id===t.dataset.cmpedit); if(n){ n.answer=t.value; saveCmp(); } }
+    if(t.dataset.meta&&P){ P[t.dataset.meta]=t.value; saveSoon(); $("#paperMeta .card b")&&($("#paperMeta .card b").textContent=P.title||P.fileName); updatePreview(); }
+  });
+  document.body.addEventListener("change",e=>{
+    const t=e.target;
+    if(t.dataset.move){ const n=P.notes.find(x=>x.id===t.dataset.move); n.section=t.value; savePaper(); renderNotes(); }
+    handleTransChange(t);
+    if(t.dataset.cmp){ CMP.selected=t.checked?[...new Set([...CMP.selected,t.dataset.cmp])]:CMP.selected.filter(k=>k!==t.dataset.cmp); saveCmp(); updateCmpPreview(); }
+  });
+  document.body.addEventListener("toggle",e=>{ if(e.target.classList&&e.target.classList.contains("qgroup")){ const open=[...document.querySelectorAll(".qgroup[open]")].map(d=>d.dataset.cat); saveJSON("lq:open",{v:open}); } },true);
+
+  // 筆記匯出
+  $("#copyMd").onclick=()=>{ if(P) copyText(paperMarkdown(P)); };
+  $("#dlMd").onclick=()=>{ if(!P){toast("請先開啟文獻");return;} download(noteFileName(P), paperMarkdown(P)); };
+
+  // 比較
+  $("#cmpText").addEventListener("input",updateCmpPreview);
+  $("#cmpWithNotes").onchange=updateCmpPreview;
+  $("#cmpCopy").onclick=()=>{ if(CMP.selected.length<2) toast("提醒：目前選了少於兩篇"); copyText(cmpPrompt()); };
+  $("#cmpSave").onclick=()=>{ const a=$("#cmpAnswer").value.trim(); if(!a){toast("請先貼上 AI 的回答");return;} CMP.notes.push({id:uid(), q:$("#cmpText").value.trim()||"（未記錄問題）", papers:[...CMP.selected], answer:a, time:new Date().toISOString()}); $("#cmpAnswer").value=""; saveCmp(); renderCompare(); toast("已存成比較筆記"); };
+  $("#cmpTitle").addEventListener("input",e=>{ CMP.title=e.target.value; saveCmp(); });
+  $("#cmpDl").onclick=()=>{ if(!CMP.notes.length){toast("還沒有比較筆記");return;} download(safeName(CMP.title||"文獻比較")+".md", cmpMarkdown()); };
+
+  // 設定
+  $("#myContext").addEventListener("input",e=>{ SET.context=e.target.value; saveSet(); });
+  $("#rulesText").addEventListener("input",e=>{ SET.rules=e.target.value; saveSet(); updatePreview(); });
+  $("#rulesReset").onclick=()=>{ SET.rules=DEFAULT_RULES; saveSet(); renderSettings(); updatePreview(); };
+  $("#libExport").onclick=()=>download("文獻提問題庫.json", JSON.stringify({app:"lit-qa-lib", rules:SET.rules, custom:SET.custom},null,2), "application/json");
+  $("#libImportBtn").onclick=()=>$("#libImportFile").click();
+  $("#libImportFile").onchange=async e=>{ const f=e.target.files[0]; e.target.value=""; if(!f) return;
+    try{ const o=JSON.parse(await f.text()); if(!Array.isArray(o.custom)) throw new Error("不是題庫檔");
+      const ids=new Set(SET.custom.map(c=>c.id)); let n=0; o.custom.forEach(c=>{ if(c&&c.q&&c.label&&!ids.has(c.id)){ SET.custom.push({...c,custom:true}); n++; } });
+      if(o.rules && confirm("題庫檔也附了回答規則，要一併套用嗎？")) SET.rules=o.rules;
+      saveSet(); renderQLib(); renderSettings(); toast(`已匯入 ${n} 個問題`); }catch(err){ toast("匯入失敗："+err.message); } };
+  $("#bkExport").onclick=()=>{ const papers=index().map(x=>getPaper(x.key)).filter(Boolean); download(`文獻工作台備份_${today()}.json`, JSON.stringify({app:"lit-qa-backup", settings:SET, compare:CMP, papers},null,2), "application/json"); };
+  $("#bkImportBtn").onclick=()=>$("#bkImportFile").click();
+  $("#bkImportFile").onchange=async e=>{ const f=e.target.files[0]; e.target.value=""; if(!f) return;
+    try{ const o=JSON.parse(await f.text()); if(o.app!=="lit-qa-backup") throw new Error("不是這個工作台的備份檔");
+      if(!confirm(`備份內有 ${o.papers.length} 篇文獻。同一篇文獻會以備份內容覆蓋，確定匯入？`)) return;
+      const cur=P&&P.key;
+      o.papers.forEach(p=>{ P=p; savePaper(); });
+      P=cur?getPaper(cur):null;
+      if(o.settings){ SET=Object.assign(SET,o.settings); saveSet(); }
+      if(o.compare){ CMP=Object.assign(CMP,o.compare); saveCmp(); }
+      renderQLib(); renderAll(); toast("已匯入備份"); }catch(err){ toast("匯入失敗："+err.message); } };
+});
+</script>
+</body>
+</html>
