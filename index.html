@@ -140,6 +140,7 @@ main.narrow #right{border-top:1px solid var(--line)}
       <input type="number" id="pageInput" min="1" value="1"><span class="note" id="pageTotal">/ 0</span>
       <button id="nextBtn" class="small">▶</button>
       <button id="zoomOut" class="small">－</button><button id="zoomIn" class="small">＋</button><button id="zoomFit" class="small">適寬</button>
+      <button id="rotL" class="small" title="整份文件逆時針旋轉 90°">⟲</button><button id="rotR" class="small" title="整份文件順時針旋轉 90°">⟳</button><button id="rotPage" class="small" title="只把這一頁順時針旋轉 90°">本頁⟳</button>
       <span style="flex:1"></span>
       <input type="search" id="searchBox" placeholder="在原文中搜尋">
       <button id="pageTextBtn" class="small" title="顯示本頁文字，可以選取後拿去提問">本頁文字</button>
@@ -446,17 +447,37 @@ async function openPdf(file){
   await extractText();
   if(!P.sections.filter(s=>!s.manual).length){ const auto=await detectSections(); P.sections=[...auto, ...P.sections.filter(s=>s.manual)]; }
   const chars=pageTexts.reduce((a,p)=>a+p.exact.length,0);
-  if(chars<30*pageTexts.length) toast("這份 PDF 幾乎沒有文字層（可能是掃描檔），章節偵測和搜尋無法使用");
+  if(chars<30*pageTexts.length) toast("這份 PDF 幾乎沒有文字層（可能是掃描檔），章節偵測和搜尋無法使用；如果頁面是橫的，請用工具列的 ⟲ ⟳ 轉正");
+  else { const nAuto=pageTexts.filter(t=>t.autoRot).length; if(nAuto && !P.autoRotOff) setTimeout(()=>toast(`偵測到 ${nAuto} 頁的文字是橫的，已自動轉正；方向不對可用 ⟲ ⟳ 調整`),600); }
   savePaper(); renderPage(); renderAll();
 }
 
+function rotOf(n,page){
+  const auto=(P&&P.autoRotOff)?0:((pageTexts[n-1]&&pageTexts[n-1].autoRot)||0);
+  const user=((P&&P.rotAll)||0)+((P&&P.rotPage&&P.rotPage[n])||0);
+  return (((page.rotate||0)+auto+user)%360+360)%360;
+}
+function rotate(delta, onlyPage){
+  if(!P||!pdfDoc) return;
+  if(onlyPage){ P.rotPage=P.rotPage||{}; P.rotPage[curPage]=(((P.rotPage[curPage]||0)+delta)%360+360)%360; }
+  else P.rotAll=(((P.rotAll||0)+delta)%360+360)%360;
+  savePaper(); renderPage();
+}
 async function extractText(){
   pageTexts=[];
   for(let p=1;p<=pdfDoc.numPages;p++){
-    const tc=await (await pdfDoc.getPage(p)).getTextContent();
-    let s=""; for(const it of tc.items){ if(typeof it.str!=="string") continue; s+=it.str; s+=it.hasEOL?"\n":" "; }
+    const page=await pdfDoc.getPage(p);
+    const tc=await page.getTextContent();
+    let s=""; const w={0:0,90:0,180:0,270:0}; let tot=0;
+    for(const it of tc.items){ if(typeof it.str!=="string") continue; s+=it.str; s+=it.hasEOL?"\n":" ";
+      const n=it.str.trim().length; if(!n||!it.transform) continue;
+      // 文字在畫面上的方向（逆時針角度）＝文字本身角度－頁面設定的旋轉
+      const ang=Math.atan2(it.transform[1],it.transform[0])*180/Math.PI - (page.rotate||0);
+      const b=((Math.round(ang/90)*90)%360+360)%360; w[b]+=n; tot+=n; }
+    let auto=0;
+    if(tot>=40){ const best=[0,90,180,270].sort((a,b)=>w[b]-w[a])[0]; if(best!==0 && w[best]/tot>0.6) auto=best; }
     const norm=normalize(s);
-    pageTexts.push({raw:s, exact:s.replace(/\s+/g," ").trim(), norm, normLower:norm.toLowerCase()});
+    pageTexts.push({raw:s, exact:s.replace(/\s+/g," ").trim(), norm, normLower:norm.toLowerCase(), autoRot:auto});
   }
 }
 
@@ -465,10 +486,11 @@ async function renderPage(){
   curPage=Math.max(1,Math.min(pdfDoc.numPages,curPage));
   $("#pageInput").value=curPage; $("#pageTotal").textContent="/ "+pdfDoc.numPages;
   const page=await pdfDoc.getPage(curPage);
-  const base=page.getViewport({scale:1});
+  const rot=rotOf(curPage,page);
+  const base=page.getViewport({scale:1, rotation:rot});
   const fit=($("#viewer").clientWidth-36)/base.width;
   const scale=zoom??fit, dpr=window.devicePixelRatio||1;
-  const vp=page.getViewport({scale:scale*dpr}); const c=$("#canvas");
+  const vp=page.getViewport({scale:scale*dpr, rotation:rot}); const c=$("#canvas");
   c.width=vp.width; c.height=vp.height; c.style.width=(vp.width/dpr)+"px"; c.style.height=(vp.height/dpr)+"px";
   if(renderTask){ try{renderTask.cancel();}catch(e){} }
   renderTask=page.render({canvasContext:c.getContext("2d"),viewport:vp});
@@ -939,6 +961,7 @@ document.addEventListener("DOMContentLoaded",()=>{
   v.addEventListener("drop",e=>{e.preventDefault();$("#drop").classList.remove("hover");const f=[...e.dataTransfer.files].find(f=>/\.pdf$/i.test(f.name)||f.type==="application/pdf"); if(f) openPdf(f); else toast("請拖入 PDF 檔");});
   $("#prevBtn").onclick=()=>gotoPage(curPage-1); $("#nextBtn").onclick=()=>gotoPage(curPage+1);
   $("#pageInput").onchange=e=>gotoPage(+e.target.value||1);
+  $("#rotL").onclick=()=>rotate(-90); $("#rotR").onclick=()=>rotate(90); $("#rotPage").onclick=()=>rotate(90,true);
   $("#zoomIn").onclick=()=>{zoom=(zoom??1)*1.15;renderPage();}; $("#zoomOut").onclick=()=>{zoom=(zoom??1)/1.15;renderPage();}; $("#zoomFit").onclick=()=>{zoom=null;renderPage();};
   window.addEventListener("resize",()=>{ clearTimeout(window._rz); window._rz=setTimeout(applyLayout,150); });
   document.addEventListener("keydown",e=>{ if(e.target.closest("input,textarea,select")) return; if(e.key==="ArrowRight"||e.key==="PageDown") gotoPage(curPage+1); if(e.key==="ArrowLeft"||e.key==="PageUp") gotoPage(curPage-1); });
