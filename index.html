@@ -140,7 +140,7 @@ main.narrow #right{border-top:1px solid var(--line)}
       <input type="number" id="pageInput" min="1" value="1"><span class="note" id="pageTotal">/ 0</span>
       <button id="nextBtn" class="small">▶</button>
       <button id="zoomOut" class="small">－</button><button id="zoomIn" class="small">＋</button><button id="zoomFit" class="small">適寬</button>
-      <button id="rotL" class="small" title="整份文件逆時針旋轉 90°">⟲</button><button id="rotR" class="small" title="整份文件順時針旋轉 90°">⟳</button><button id="rotPage" class="small" title="只把這一頁順時針旋轉 90°">本頁⟳</button>
+      <button id="rotL" class="small" title="整份文件逆時針旋轉 90°">⟲</button><button id="rotR" class="small" title="整份文件順時針旋轉 90°">⟳</button><button id="rotPage" class="small" title="只把這一頁順時針旋轉 90°">本頁⟳</button><button id="rotReset" class="small" title="清除所有旋轉設定，恢復 PDF 原本的方向">原始方向</button>
       <span style="flex:1"></span>
       <input type="search" id="searchBox" placeholder="在原文中搜尋">
       <button id="pageTextBtn" class="small" title="顯示本頁文字，可以選取後拿去提問">本頁文字</button>
@@ -961,6 +961,7 @@ document.addEventListener("DOMContentLoaded",()=>{
   v.addEventListener("drop",e=>{e.preventDefault();$("#drop").classList.remove("hover");const f=[...e.dataTransfer.files].find(f=>/\.pdf$/i.test(f.name)||f.type==="application/pdf"); if(f) openPdf(f); else toast("請拖入 PDF 檔");});
   $("#prevBtn").onclick=()=>gotoPage(curPage-1); $("#nextBtn").onclick=()=>gotoPage(curPage+1);
   $("#pageInput").onchange=e=>gotoPage(+e.target.value||1);
+  $("#rotReset").onclick=()=>{ if(!P||!pdfDoc) return; P.rotAll=0; P.rotPage={}; P.autoRotOff=true; savePaper(); renderPage(); toast("已恢復 PDF 原本的方向（並關閉這份文獻的自動轉正）"); };
   $("#rotL").onclick=()=>rotate(-90); $("#rotR").onclick=()=>rotate(90); $("#rotPage").onclick=()=>rotate(90,true);
   $("#zoomIn").onclick=()=>{zoom=(zoom??1)*1.15;renderPage();}; $("#zoomOut").onclick=()=>{zoom=(zoom??1)/1.15;renderPage();}; $("#zoomFit").onclick=()=>{zoom=null;renderPage();};
   window.addEventListener("resize",()=>{ clearTimeout(window._rz); window._rz=setTimeout(applyLayout,150); });
